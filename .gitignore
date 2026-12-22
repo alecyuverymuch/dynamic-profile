@@ -4,3 +4,6 @@ dist/
 e2e/shots/
 test-results/
 playwright-report/
+.DS_Store
+*.local
+*.log
