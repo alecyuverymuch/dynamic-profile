@@ -25,6 +25,8 @@ declare global {
     __explodeShown?: number
     /** DEV only: the canvas's current frame loop. */
     __frameloop?: 'always' | 'demand'
+    /** DEV only: the pane's smoothed pointer has reached the real one (always, under ?still=1). */
+    __pointerAtRest?: boolean
   }
 }
 
@@ -89,13 +91,16 @@ function Pane({ onCleared }: { onCleared: (cleared: boolean) => void }) {
 
   useFrame((_, delta) => {
     const { pointer: target, reducedMotion } = useStore.getState()
-    // 0.06 per frame at 60 fps, independent of the actual frame rate
-    const k = 1 - Math.pow(1 - POINTER_LERP, delta * 60)
+    // a frame after a pause (the loop was on demand) is not a long frame
+    const dt = Math.min(delta, 0.1)
+    // 0.06 per frame at 60 fps, independent of the actual frame rate; under ?still=1 the
+    // pane is where the pointer says at once, so a screenshot does not depend on frame count
+    const k = STILL ? 1 : 1 - Math.pow(1 - POINTER_LERP, dt * 60)
     pointer.current.x += (target.x - pointer.current.x) * k
     pointer.current.y += (target.y - pointer.current.y) * k
+    if (import.meta.env.DEV) window.__pointerAtRest = pointer.current.x === target.x && pointer.current.y === target.y
     const idle = STILL || reducedMotion ? 0 : 1
-    // a frame after a pause (the loop was on demand) is not a long frame
-    time.current += Math.min(delta, 0.1)
+    time.current += dt
     const t = time.current
     tilt.current?.rotation.set(
       pointer.current.y * TILT.x + Math.cos(t * 0.2) * IDLE_TILT.x * idle,

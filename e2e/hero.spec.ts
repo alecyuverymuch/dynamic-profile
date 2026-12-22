@@ -25,10 +25,12 @@ test('rest pose (pointer centred)', async ({ page }) => {
 
 test('pointer tilts the pane (reflections slide)', async ({ page }) => {
   await openHero(page, '?still=1')
-  await page.mouse.move(100, 450)
+  // inside this project's viewport: a move off its edge is not delivered
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(Math.round(width * 0.07), Math.round(height / 2))
   await page.waitForTimeout(SETTLE_MS)
   const l = await page.screenshot({ path: 'e2e/shots/t3r1-left.png' })
-  await page.mouse.move(1340, 450)
+  await page.mouse.move(Math.round(width * 0.93), Math.round(height / 2))
   await page.waitForTimeout(SETTLE_MS)
   const r = await page.screenshot({ path: 'e2e/shots/t3r1-right.png' })
   expect(Buffer.compare(l, r)).not.toBe(0)

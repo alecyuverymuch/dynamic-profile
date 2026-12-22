@@ -4,6 +4,7 @@ import { HERO_EXIT } from '../scene/explodeShown'
 import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
+import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from './fallbackStill'
 
 declare global {
   interface Window {
@@ -15,6 +16,7 @@ declare global {
 }
 
 const FALLBACK_IMAGE = `${import.meta.env.BASE_URL}hero-fallback.jpg`
+const FALLBACK_PORTRAIT = `${import.meta.env.BASE_URL}hero-fallback-portrait.jpg`
 
 type Size = { width: number; height: number }
 
@@ -86,7 +88,17 @@ export function Hero() {
   return (
     <section id="hero" className={scrolls ? 'hero hero--scroll' : 'hero'} data-tier={tier}>
       {!live && (
-        <img className="hero__fallback" data-hero-fallback src={FALLBACK_IMAGE} alt="" width={1920} height={1080} />
+        // a portrait screen gets a still composed for portrait (ring above the name), so
+        // the name is never cropped; see index.css
+        <picture className="hero__picture">
+          <source
+            media="(orientation: portrait)"
+            srcSet={FALLBACK_PORTRAIT}
+            width={FALLBACK_PORTRAIT_SIZE.width}
+            height={FALLBACK_PORTRAIT_SIZE.height}
+          />
+          <img className="hero__fallback" data-hero-fallback src={FALLBACK_IMAGE} alt="" width={FALLBACK_SIZE.width} height={FALLBACK_SIZE.height} />
+        </picture>
       )}
       <h1 className="sr-only">Alec Yu</h1>
       {live ? (

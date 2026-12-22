@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { HOVER } from '../src/scene/hoverPlacement'
 import { openHero } from './helpers'
 
-// several comparisons each wait for the software-rendered scene to come to rest
-test.setTimeout(600_000)
+// the software renderer draws a frame or two a second
+test.setTimeout(180_000)
 
 type Clip = { x: number; y: number; width: number; height: number }
 
@@ -27,21 +28,24 @@ function around(box: Clip): Clip {
 }
 
 /**
- * The clip once it has stopped changing. The pane keeps easing towards the pointer for
- * a few seconds after each move (longer on the software renderer), so a single shot
- * after a fixed wait can catch it mid-turn.
+ * The clip once nothing in it can change any more. Under `?still=1` there is no idle
+ * drift and the pane turns to the pointer at once, so the scene is at rest as soon as the
+ * hover border is fully formed or gone with its spring still, and the tile's own CSS
+ * transitions have finished. One shot is then the picture, whatever the frame rate.
  */
 async function settled(page: Page, clip: Clip): Promise<Buffer> {
-  let last = await page.screenshot({ clip })
-  let same = 0
-  for (let i = 0; i < 80; i++) {
-    await page.waitForTimeout(400)
-    const next = await page.screenshot({ clip })
-    same = next.equals(last) ? same + 1 : 0
-    if (same === 3) return next
-    last = next
-  }
-  throw new Error('the scene never came to rest')
+  await page.waitForFunction(
+    () =>
+      window.__pointerAtRest === true &&
+      window.__hoverBorder?.resting === true &&
+      window.__explodeShown === window.__store.getState().explode &&
+      document.getAnimations().length === 0,
+    undefined,
+    { timeout: 30_000 },
+  )
+  // a frame drawn wholly in that state
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  return page.screenshot({ clip })
 }
 
 test('hover: a shard border forms, shifts with the pointer and dissolves', async ({ page }, info) => {
@@ -63,7 +67,7 @@ test('hover: a shard border forms, shifts with the pointer and dissolves', async
   // The 400 ms limit is on HOVER.formMs and is unit-tested; the software renderer draws
   // a frame or two in that time, so here the border is only given time to finish.
   await expect.poll(async () => (await border(page))!.formed, { timeout: 5000 }).toBe(1)
-  expect((await border(page))!.visible).toBe(14)
+  expect((await border(page))!.visible).toBe(HOVER.count)
   const first = await settled(page, clip)
   expect(first.equals(unhovered)).toBe(false)
   const firstOffset = (await border(page))!.offset
@@ -90,10 +94,8 @@ test('hover: a shard border forms, shifts with the pointer and dissolves', async
   await page.waitForTimeout(500)
   expect(await hoveredId(page)).toBe(null)
   await expect.poll(async () => (await border(page))!.visible, { timeout: 5000 }).toBe(0)
-  // byte for byte the unhovered picture, once the pane has turned back
-  await expect
-    .poll(async () => (await page.screenshot({ clip })).equals(unhovered), { timeout: 30_000, intervals: [500] })
-    .toBe(true)
+  // byte for byte the unhovered picture, once everything is at rest again
+  expect((await settled(page, clip)).equals(unhovered)).toBe(true)
 })
 
 test('keyboard focus forms the same border', async ({ page }, info) => {
@@ -102,7 +104,7 @@ test('keyboard focus forms the same border', async ({ page }, info) => {
   await page.locator('[data-icon=uw]').focus()
   await page.waitForTimeout(500)
   expect(await hoveredId(page)).toBe('uw')
-  await expect.poll(() => border(page), { timeout: 5000 }).toMatchObject({ id: 'uw', formed: 1, visible: 14 })
+  await expect.poll(() => border(page), { timeout: 5000 }).toMatchObject({ id: 'uw', formed: 1, visible: HOVER.count })
   await page.locator('[data-icon=uw]').blur()
   await page.waitForTimeout(500)
   await expect.poll(async () => (await border(page))!.visible, { timeout: 5000 }).toBe(0)
@@ -127,10 +129,14 @@ test('touch: a tap goes to the section and leaves nothing hovered', async ({ pag
   page.on('pageerror', e => errors.push(e))
   await openHero(page, '?still=1')
   await page.tap('[data-icon=cmu]')
-  // TODO(Task 8): the sections do not exist yet. Replace with: `#section-cmu` top is
-  // within 80 px of the viewport top within 2 s.
-  expect(await page.evaluate(() => window.__lastScroll)).toBe('cmu')
   expect(await hoveredId(page)).toBe(null)
+  // the brief: the section's top is within 80 px of the viewport top within 2 s
+  await expect
+    .poll(() => page.evaluate(() => Math.abs(document.getElementById('section-cmu')!.getBoundingClientRect().top)), {
+      timeout: 2000,
+      intervals: [100],
+    })
+    .toBeLessThan(80)
   await page.waitForTimeout(600)
   expect(await hoveredId(page)).toBe(null)
   expect(await border(page)).toMatchObject({ visible: 0 })

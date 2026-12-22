@@ -83,6 +83,16 @@ test('(c) a deep link to a section opens with the glass gone', async ({ page }) 
   await expect(page.locator('.hero-stage')).toHaveAttribute('inert', '')
 })
 
+test('a malformed fragment does not blank the page', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.goto(BASE + '#%E0%A4%A')
+  await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 })
+  await expect(page.locator('#hero')).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  expect(errors).toEqual([])
+})
+
 test.describe('(d) reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 

@@ -30,6 +30,16 @@ function heroProgress(hero: Element): number {
   return height > 0 ? Math.min(1, Math.max(0, -top / height)) : 0
 }
 
+/** The element id a URL fragment names; '' if none, or if it cannot be decoded. */
+export function fragmentId(hash: string): string {
+  try {
+    return decodeURIComponent(hash.replace(/^#/, ''))
+  } catch {
+    // a malformed escape: open as if there were no fragment
+    return ''
+  }
+}
+
 let placed = false
 const SCROLL_KEY = 'scroll-y'
 
@@ -51,7 +61,7 @@ function placePage() {
     }
   }
   window.addEventListener('pagehide', save)
-  const id = decodeURIComponent(window.location.hash.slice(1))
+  const id = fragmentId(window.location.hash)
   if (id) {
     document.getElementById(id)?.scrollIntoView()
     return

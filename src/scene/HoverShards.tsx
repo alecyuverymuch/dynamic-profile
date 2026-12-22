@@ -7,7 +7,7 @@ import { useStore } from '../state/store'
 import { explodeShown, HERO_EXIT } from './explodeShown'
 import { useGlassMaterials } from './glassMaterial'
 import { hoverLamp } from './hoverLamp'
-import { HOVER, hoverPlacement } from './hoverPlacement'
+import { HOVER, hoverPlacement, type HoverPiece } from './hoverPlacement'
 import { CAMERA, heroLayout, ringPositions, worldSize } from './layout'
 import { shardsUrl, useShardParts, type ShardPart } from './Shards'
 
@@ -23,6 +23,8 @@ declare global {
       formed: number
       /** Its displacement towards the pointer, in world units at z=0 (y up). */
       offset: [number, number]
+      /** Nothing about it is changing: fully formed or gone, and the spring at rest. */
+      resting: boolean
     }
   }
 }
@@ -114,9 +116,18 @@ function pickSplinters(all: Map<string, ShardPart[]>, count: number): Fit[] {
   return picked
 }
 
+/** Puts the border exactly where it wants to be, at rest, so a still scene is still. */
+function settle(s: { offset: [number, number]; velocity: [number, number] }, wanted: [number, number]) {
+  s.offset[0] = wanted[0]
+  s.offset[1] = wanted[1]
+  s.velocity[0] = s.velocity[1] = 0
+}
+
 const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
 
 const pointerWorld = new THREE.Vector2()
+/** Where the border wants to be this frame; reused. */
+const target2: [number, number] = [0, 0]
 
 /**
  * A border of glass splinters around the hovered or focused icon tile.
@@ -157,6 +168,9 @@ export function HoverShards() {
     drawn: 0,
   })
 
+  /** The last placement, and what it was worked out for. */
+  const cache = useRef({ placed: null as HoverPiece[] | null, index: -1, view: null as unknown, x: 0, y: 0 })
+
   // the lamp goes out with the border
   useEffect(
     () => () => {
@@ -179,8 +193,8 @@ export function HoverShards() {
     // one tile at a time: the border dissolves where it is before forming elsewhere
     if (s.formed === 0 && s.shown !== hoveredId) {
       s.shown = hoveredId
-      s.offset = [0, 0]
-      s.velocity = [0, 0]
+      s.offset[0] = s.offset[1] = 0
+      s.velocity[0] = s.velocity[1] = 0
     }
     const target = hoveredId !== null && hoveredId === s.shown ? 1 : 0
     if (reducedMotion) {
@@ -194,7 +208,9 @@ export function HoverShards() {
       if (s.drawn > 0) for (const piece of pieces.current) if (piece) piece.visible = false
       s.drawn = 0
       hoverLamp.reach.value = 0
-      if (import.meta.env.DEV) window.__hoverBorder = { id: s.shown, visible: 0, formed: 0, offset: [0, 0] }
+      if (import.meta.env.DEV) {
+        window.__hoverBorder = { id: s.shown, visible: 0, formed: 0, offset: [0, 0], resting: target === 0 }
+      }
       return
     }
 
@@ -202,32 +218,38 @@ export function HoverShards() {
     const centre = view.centres[index]
     const { tile } = view
     pointerWorld.set(pointer.x * view.half[0] - centre[0], -pointer.y * view.half[1] - centre[1])
-    let wanted: [number, number] = [0, 0]
+    const wanted = target2
+    wanted[0] = 0
+    wanted[1] = 0
     if (Math.max(Math.abs(pointerWorld.x), Math.abs(pointerWorld.y)) <= tile / 2) {
       pointerWorld.clampLength(0, tile * HOVER.maxDisplacement)
-      wanted = [pointerWorld.x * HOVER.follow, pointerWorld.y * HOVER.follow]
+      wanted[0] = pointerWorld.x * HOVER.follow
+      wanted[1] = pointerWorld.y * HOVER.follow
     }
-    if (reducedMotion) {
-      s.offset = wanted
-      s.velocity = [0, 0]
-    } else {
+    if (reducedMotion) settle(s, wanted)
+    else if (s.offset[0] !== wanted[0] || s.offset[1] !== wanted[1] || s.velocity[0] !== 0 || s.velocity[1] !== 0) {
       const { stiffness, damping } = HOVER.spring
       const steps = Math.max(1, Math.ceil(dt * 120))
       const h = dt / steps
       for (let step = 0; step < steps; step++) {
-        for (const k of [0, 1] as const) {
+        for (let k = 0; k < 2; k++) {
           s.velocity[k] += ((wanted[k] - s.offset[k]) * stiffness - s.velocity[k] * damping) * h
           s.offset[k] += s.velocity[k] * h
         }
       }
-      // come to rest exactly, so a still scene is still
-      if (Math.hypot(wanted[0] - s.offset[0], wanted[1] - s.offset[1]) < 1e-3 && Math.hypot(...s.velocity) < 1e-2) {
-        s.offset = wanted
-        s.velocity = [0, 0]
-      }
+      if (Math.hypot(wanted[0] - s.offset[0], wanted[1] - s.offset[1]) < 1e-3 && Math.hypot(s.velocity[0], s.velocity[1]) < 1e-2) settle(s, wanted)
     }
 
-    const placed = hoverPlacement(HOVER.count, centre, tile * HOVER.radius, s.offset, index + 1)
+    // the same border while it stands still: worked out again only when it moves
+    const c = cache.current
+    if (!c.placed || c.index !== index || c.view !== view || c.x !== s.offset[0] || c.y !== s.offset[1]) {
+      c.placed = hoverPlacement(HOVER.count, centre, tile * HOVER.radius, s.offset, index + 1)
+      c.index = index
+      c.view = view
+      c.x = s.offset[0]
+      c.y = s.offset[1]
+    }
+    const placed = c.placed
     let drawn = 0
     for (let i = 0; i < placed.length; i++) {
       const piece = pieces.current[i]
@@ -254,7 +276,13 @@ export function HoverShards() {
     hoverLamp.color.value.set(light.color).multiplyScalar(light.intensity * (tier === 'low' ? light.low : 1) * easeOut(s.formed))
     hoverLamp.reach.value = tile * light.reach * SEEN
     if (import.meta.env.DEV) {
-      window.__hoverBorder = { id: s.shown, visible: drawn, formed: s.formed, offset: [s.offset[0], s.offset[1]] }
+      window.__hoverBorder = {
+        id: s.shown,
+        visible: drawn,
+        formed: s.formed,
+        offset: [s.offset[0], s.offset[1]],
+        resting: s.formed === target && s.velocity[0] === 0 && s.velocity[1] === 0 && s.offset[0] === wanted[0] && s.offset[1] === wanted[1],
+      }
     }
   }, -2)
 

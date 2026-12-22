@@ -63,6 +63,9 @@ test('keyboard: the first tab stop is Accenture, focus marks it hovered, Enter a
   await page.keyboard.press('Enter')
   expect(await page.evaluate(() => window.__lastScroll)).toBe('accenture')
   expect(await page.evaluate(() => document.activeElement === document.querySelector('#section-accenture h2'))).toBe(true)
+  // and the heading shows that it has focus
+  const ring = await page.locator('#section-accenture h2').evaluate(el => getComputedStyle(el).outlineStyle)
+  expect(ring).not.toBe('none')
 })
 
 test('resize: tiles, name and summary stay in view and apart', async ({ page }, info) => {

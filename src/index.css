@@ -79,6 +79,22 @@ body {
   object-fit: cover;
   /* cropped on a tall screen: keep the name, which is left of centre in the still */
   object-position: 42% 50%;
+  background: #030404;
+}
+
+.hero__picture {
+  display: contents;
+}
+
+/*
+ * Portrait: the portrait still (ring above the name) is shown whole, never cropped; any
+ * space left over at its sides is the scene's own dark ground.
+ */
+@media (orientation: portrait) {
+  .hero__fallback {
+    object-fit: contain;
+    object-position: 50% 50%;
+  }
 }
 
 .hero__tiles {
@@ -232,7 +248,20 @@ body {
 .section-stub h2 {
   margin: 0;
   font-size: clamp(28px, 5vmin, 44px);
+}
+
+/*
+ * scrollToSection hands focus to a section's heading. No ring for a pointer's click; from
+ * the keyboard, a thin hairline in the colour of the crack lines, offset from the text.
+ */
+.sections h2:focus {
   outline: none;
+}
+
+.sections h2:focus-visible {
+  outline: 1px solid rgba(200, 230, 220, 0.55);
+  outline-offset: 6px;
+  border-radius: 2px;
 }
 
 .sr-only {
