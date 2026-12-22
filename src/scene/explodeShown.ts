@@ -15,14 +15,14 @@ export const explodeShown = {
 }
 
 /**
- * When the hero's other parts leave, as explosion progress. The DOM parts (tiles and
- * summary line) fade in CSS: keep `.hero--scroll .hero-stage` in index.css in step with
- * `stage`. The section panels appear from 0.7 (see index.css, `.section-panel`).
+ * When the hero's other parts leave, and the sections arrive, as explosion progress. The
+ * CSS fades read `stage` and `panels` from custom properties that Hero and App set from
+ * here, so index.css holds no copy of these numbers.
  */
 export const HERO_EXIT = {
   /** The hover border dissolves as soon as progress leaves 0 and is forced off here. */
   borderOff: 0.03,
-  /** The tiles and the summary line fade over this range, and are inert after it. */
+  /** The summary line fades over this range, and is inert after it. The tiles stay: see `dock`. */
   stage: [0.03, 0.28],
   /** The dust lying on the glass goes with it. */
   dust: [0.02, 0.3],
@@ -36,7 +36,41 @@ export const HERO_EXIT = {
    * the metal backing would read as glows behind the sections.
    */
   lamps: [0.4, 0.8],
+  /** The section panels fade in over this range (`[data-reveal='scroll'] .section-panel`). */
+  panels: [0.7, 0.9],
+  /**
+   * Each tile flies from its ring slot to its panel's dock over a range of its own. The
+   * first panel is the one on screen as the hero ends: its tile flies in as the panel
+   * rises and lands once the panel is fully shown. The other panels are still below the
+   * fold, so their tiles leave first, one after another, heading down to their docks,
+   * and are off screen before the first panel starts to show.
+   */
+  dock: {
+    first: [0.52, 0.92],
+    rest: [0.24, 0.62],
+    /** Added to `rest` for each place in the leaving order, which runs from the last tile back to the second. */
+    stagger: 0.045,
+  },
 } as const
+
+/** 0 before `range`, 1 after it, smooth in between. */
+function fadeIn([from, to]: readonly [number, number], progress: number): number {
+  return 1 - fadeOut([from, to], progress)
+}
+
+/** The explosion range over which the tile at `index` (institution order, of `count`) flies to its dock. */
+export function dockRange(index: number, count = 5): [number, number] {
+  const { first, rest, stagger } = HERO_EXIT.dock
+  if (index === 0) return [first[0], first[1]]
+  // the deepest panel's tile leaves first: it is the fastest, so none catches up another
+  const shift = (count - 1 - index) * stagger
+  return [rest[0] + shift, rest[1] + shift]
+}
+
+/** How far the tile at `index` is on its way from the ring (0) to its dock (1). */
+export function dockProgress(index: number, progress: number): number {
+  return fadeIn(dockRange(index), progress)
+}
 
 /** 1 before `range`, 0 after it, smooth in between. */
 export function fadeOut([from, to]: readonly [number, number], progress: number): number {

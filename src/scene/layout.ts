@@ -55,6 +55,24 @@ export function ringPositions(count: number, radius: number): Point[] {
   })
 }
 
+type XY = { x: number; y: number }
+
+/**
+ * Where a tile flying from its ring slot to its dock is at `t` (0..1, clamped): `ring` at
+ * 0, `anchor` at 1, both in the same pixel space. Sideways it moves early (ease-out),
+ * vertically late (ease-in), so a tile reaches its panel's left column before it drops
+ * onto the dock, rather than cutting across the panel's heading. Each coordinate only
+ * ever closes on the anchor, so the distance to it never grows.
+ */
+export function dockPosition(ring: XY, anchor: XY, t: number): XY {
+  const k = Math.min(1, Math.max(0, t))
+  const across = 1 - (1 - k) * (1 - k)
+  const down = k * k
+  if (k === 0) return { x: ring.x, y: ring.y }
+  if (k === 1) return { x: anchor.x, y: anchor.y }
+  return { x: ring.x + (anchor.x - ring.x) * across, y: ring.y + (anchor.y - ring.y) * down }
+}
+
 export interface HeroLayout {
   /** Where the glass was struck: the pane's origin and the centre of the icon ring. */
   impact: Point

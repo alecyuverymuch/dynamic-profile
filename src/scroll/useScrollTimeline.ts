@@ -1,6 +1,7 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useEffect } from 'react'
+import { HERO_EXIT } from '../scene/explodeShown'
 import { useStore, type Tier } from '../state/store'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -9,8 +10,8 @@ gsap.registerPlugin(ScrollTrigger)
  * How the section panels (`.section-panel`) become visible. Put it on an ancestor of the
  * panels as `data-reveal`; index.css does the rest.
  * - `scroll`: the glass flies apart as the hero scrolls. A panel's opacity follows the
- *   `--explode` custom property on `<html>`: 0 until 0.7, 1 from 0.9. While it is 0 the
- *   panels take no pointer input, which CSS cannot read off the property: this hook sets
+ *   `--explode` custom property on `<html>`: 0 until 0.7, 1 from 0.9 (`HERO_EXIT.panels`,
+ *   passed to CSS by App). While it is 0 the panels take no pointer input, which CSS cannot read off the property: this hook sets
  *   `data-panels-shown` on `<html>` once it is past 0.7.
  * - `observe`: reduced motion. A panel fades in over 200 ms when it enters the viewport
  *   (this hook gives it the class `is-in-view`).
@@ -27,7 +28,7 @@ export function revealMode(tier: Tier, reducedMotion: boolean): RevealMode {
 export const IN_VIEW_CLASS = 'is-in-view'
 
 /** Explosion progress above which a panel is no longer fully transparent: see index.css. */
-export const PANELS_FROM = 0.7
+export const PANELS_FROM = HERO_EXIT.panels[0]
 /** The attribute on `<html>` that says so, in `scroll` mode. */
 const PANELS_SHOWN = 'data-panels-shown'
 

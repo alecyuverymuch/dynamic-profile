@@ -8,7 +8,7 @@ import { openHero } from './helpers'
 test.skip(!process.env.MAKE_FALLBACK, 'asset generator; run with `npm run shot:fallback`')
 test.setTimeout(180_000)
 
-const HIDE = '.vignette, .hero-stage, .hero__summary { display: none }'
+const HIDE = '.vignette, .hero-stage, .hero__summary, .icon-ring { display: none }'
 
 test.describe('landscape', () => {
   test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })

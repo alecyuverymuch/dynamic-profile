@@ -1,7 +1,9 @@
-import { useEffect, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties, type SyntheticEvent } from 'react'
 import { institutions } from '../content/resume'
 import type { Institution } from '../content/types'
 import { scrollToSection } from '../scroll/scrollToSection'
+import { useIconDock } from '../scroll/useIconDock'
+import type { RevealMode } from '../scroll/useScrollTimeline'
 import { useStore } from '../state/store'
 import type { HeroPixels } from './layout'
 
@@ -15,7 +17,10 @@ let touching = false
 
 const logoUrl = (logo: string) => `url("${import.meta.env.BASE_URL}${logo.replace(/^\//, '')}")`
 
-function IconTile({ institution, style }: { institution: Institution; style?: CSSProperties }) {
+/** Only a tile on the ring can be hovered: the hover border is drawn around ring slots. */
+const onRing = (e: SyntheticEvent<HTMLElement>) => (e.currentTarget.dataset.dockState ?? 'ring') === 'ring'
+
+function IconTile({ institution }: { institution: Institution }) {
   const { id, name, logo } = institution
   const setHovered = useStore(s => s.setHovered)
   const leave = () => {
@@ -28,14 +33,13 @@ function IconTile({ institution, style }: { institution: Institution; style?: CS
       className="icon-tile"
       data-icon={id}
       aria-label={`Go to ${name}`}
-      style={style}
       onClick={() => {
         touching = false
         scrollToSection(id)
       }}
       onPointerEnter={e => {
         touching = e.pointerType === 'touch'
-        setHovered(id)
+        if (onRing(e)) setHovered(id)
       }}
       onPointerDown={e => {
         touching = e.pointerType === 'touch'
@@ -48,8 +52,8 @@ function IconTile({ institution, style }: { institution: Institution; style?: CS
         leave()
       }}
       onPointerLeave={leave}
-      onFocus={() => {
-        if (!touching) setHovered(id)
+      onFocus={e => {
+        if (!touching && onRing(e)) setHovered(id)
       }}
       onBlur={leave}
     >
@@ -61,14 +65,19 @@ function IconTile({ institution, style }: { institution: Institution; style?: CS
 /**
  * The five institution tiles: real buttons, one per institution in resume order.
  *
- * With `at` (from `heroPixels`), they sit on the ring around the impact point: absolutely
- * positioned inside the nearest positioned ancestor, which must cover the same box as the
- * canvas. They do not follow the pane's pointer tilt: the pane turns about the impact
- * point, so the ring's centre never moves on screen. Without `at` they are a plain row.
+ * With `at` (from `heroPixels`), they sit on the ring around the impact point, in
+ * viewport pixels (fixed), or, under reduced motion, in the hero's first screen. The
+ * `nav` is then a zero-height layer that must sit at the hero's top left, which is the
+ * page's. They do not follow the pane's pointer tilt: the pane turns about the impact
+ * point, so the ring's centre never moves on screen. Without `at` they are a plain row,
+ * each in a slot that keeps its place in the row while the tile is away.
  *
- * Each button carries `data-icon="<id>"`; Task 9 docks these same elements.
+ * Each button carries `data-icon="<id>"`. `useIconDock` moves these same elements into
+ * the section panels' dock boxes as the page scrolls (`data-dock-state`).
  */
-export function IconRing({ at }: { at?: HeroPixels }) {
+export function IconRing({ at, mode }: { at?: HeroPixels; mode: RevealMode }) {
+  const navRef = useRef<HTMLElement>(null)
+  useIconDock(navRef, at, mode)
   useEffect(() => {
     const keyed = () => {
       touching = false
@@ -78,16 +87,15 @@ export function IconRing({ at }: { at?: HeroPixels }) {
   }, [])
   return (
     <nav
-      className={at ? 'icon-ring' : 'icon-ring icon-ring--row'}
+      ref={navRef}
+      className={[at ? 'icon-ring' : 'icon-ring icon-ring--row', mode !== 'scroll' && 'icon-ring--snap'].filter(Boolean).join(' ')}
       aria-label="Resume sections"
       style={at && ({ '--tile': `${at.tileSize}px` } as CSSProperties)}
     >
-      {institutions.map((institution, i) => (
-        <IconTile
-          key={institution.id}
-          institution={institution}
-          style={at && { left: at.tiles[i].x, top: at.tiles[i].y }}
-        />
+      {institutions.map(institution => (
+        <span key={institution.id} className="icon-slot">
+          <IconTile institution={institution} />
+        </span>
       ))}
     </nav>
   )

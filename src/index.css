@@ -98,8 +98,8 @@ body {
 }
 
 .hero__tiles {
+  /* no z-index: a tile docked from here must rise above the sections */
   position: relative;
-  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -137,11 +137,12 @@ body {
 }
 
 /*
- * The tiles and the summary line leave with the glass: gone by --explode 0.28
- * (HERO_EXIT.stage in explodeShown.ts), after which Hero marks the layer inert.
+ * The summary line leaves with the glass, over HERO_EXIT.stage in explodeShown.ts (Hero
+ * sets --exit-from and --exit-to from it), after which Hero marks the layer inert. The
+ * tiles are not in this layer.
  */
 .hero--scroll .hero-stage {
-  opacity: clamp(0, calc(1 - (var(--explode) - 0.03) / 0.25), 1);
+  opacity: clamp(0, calc(1 - (var(--explode) - var(--exit-from)) / (var(--exit-to) - var(--exit-from))), 1);
   /* its own layer from the start: promoting it when the fade begins stalls a frame */
   will-change: opacity;
 }
@@ -156,10 +157,31 @@ body {
   height: 100vh;
 }
 
+/*
+ * The tiles' own layer. On the live tiers a zero-height box at the hero's top left, which
+ * is the page's: a docked tile is placed in it (position: absolute) and so scrolls with
+ * its panel. useIconDock sets each tile's position and transform.
+ */
+.icon-ring {
+  position: relative;
+}
+
 .icon-ring--row {
   --tile: clamp(48px, 11vmin, 76px);
   display: flex;
   gap: clamp(8px, 2vmin, 16px);
+}
+
+.icon-slot {
+  display: contents;
+}
+
+/* in the row, a slot keeps the tile's place while the tile is docked in its panel */
+.icon-ring--row .icon-slot {
+  display: block;
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
 }
 
 /*
@@ -188,9 +210,47 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * A placed tile: useIconDock gives it position (fixed on the ring and in flight, absolute
+ * when docked) and a transform from the top left. Above the sections, so a docked tile
+ * lies on its panel.
+ */
+.icon-tile[data-dock-state] {
+  top: 0;
+  left: 0;
+  z-index: 4;
+  transform-origin: 0 0;
+}
+
 .icon-ring:not(.icon-ring--row) .icon-tile {
   position: absolute;
-  transform: translate(-50%, -50%);
+  will-change: transform;
+}
+
+/* on its way, a tile takes no clicks from the panel content it passes over */
+.icon-tile[data-dock-state='flight'] {
+  pointer-events: none;
+}
+
+/* reduced motion and no canvas: no flight; the tile fades in where it now is */
+.icon-ring--snap .icon-tile[data-dock-state='docked'] {
+  animation: tile-arrive-dock 200ms linear;
+}
+
+.icon-ring--snap .icon-tile[data-dock-state='ring'] {
+  animation: tile-arrive-ring 200ms linear;
+}
+
+@keyframes tile-arrive-dock {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tile-arrive-ring {
+  from {
+    opacity: 0;
+  }
 }
 
 .icon-tile:hover {
@@ -224,11 +284,12 @@ body {
 /*
  * A section panel appears as the glass clears. Which rule applies is set by data-reveal
  * on an ancestor (revealMode in useScrollTimeline.ts); with none, panels are visible.
- * - scroll: invisible until --explode reaches 0.7, fully visible from 0.9.
+ * - scroll: invisible until --explode reaches 0.7, fully visible from 0.9 (HERO_EXIT.panels).
  * - observe (reduced motion): fades in once it has entered the viewport.
  */
 [data-reveal='scroll'] .section-panel {
-  opacity: clamp(0, calc((var(--explode) - 0.7) / 0.2), 1);
+  /* --panels-from and --panels-to: HERO_EXIT.panels, set on main.sections by App */
+  opacity: clamp(0, calc((var(--explode) - var(--panels-from)) / (var(--panels-to) - var(--panels-from))), 1);
 }
 
 [data-reveal='observe'] .section-panel {

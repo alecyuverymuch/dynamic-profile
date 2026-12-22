@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
 import { summary } from '../content/resume'
 import { HERO_EXIT } from '../scene/explodeShown'
 import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
+import { revealMode } from '../scroll/useScrollTimeline'
 import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from './fallbackStill'
 
 declare global {
@@ -60,10 +61,10 @@ function summaryStyle(at: HeroPixels, stage: Size) {
  * `none` tier they are a static row under the still image.
  *
  * On the live tiers without reduced motion the section is 220vh tall (`.hero--scroll`): that
- * height is the scroll range of the explosion (`useScrollTimeline`). The tiles and the
- * summary line stay fixed on screen through it, fade as `--explode` rises (index.css) and
- * are inert once they are gone; scrolling back restores them. The tile elements stay
- * mounted throughout.
+ * height is the scroll range of the explosion (`useScrollTimeline`). The summary line
+ * stays fixed on screen, fades as `--explode` rises (index.css, from `HERO_EXIT.stage`)
+ * and is inert once it is gone; scrolling back restores it. The tiles are not in that
+ * layer: they fly to the section panels (`useIconDock`), and stay mounted throughout.
  */
 export function Hero() {
   const tier = useStore(s => s.tier)
@@ -73,6 +74,7 @@ export function Hero() {
   const live = tier !== 'none'
   const scrolls = live && !reducedMotion
   const gone = useStore(s => s.explode >= HERO_EXIT.stage[1]) && scrolls
+  const mode = revealMode(tier, reducedMotion)
 
   // a tile that can no longer be pointed at is not hovered
   useEffect(() => {
@@ -102,21 +104,29 @@ export function Hero() {
       )}
       <h1 className="sr-only">Alec Yu</h1>
       {live ? (
-        // Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion.
-        <div ref={stageRef} className={reducedMotion ? 'hero-stage hero-stage--in-hero' : 'hero-stage'} inert={gone}>
-          {at && stage && (
-            <p className="hero__summary hero__summary--placed" data-hero-summary style={summaryStyle(at, stage)}>
-              {summary}
-            </p>
-          )}
-          {at && <IconRing at={at} />}
-        </div>
+        <>
+          {/* Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion. */}
+          <div
+            ref={stageRef}
+            className={reducedMotion ? 'hero-stage hero-stage--in-hero' : 'hero-stage'}
+            inert={gone}
+            style={{ '--exit-from': HERO_EXIT.stage[0], '--exit-to': HERO_EXIT.stage[1] } as CSSProperties}
+          >
+            {at && stage && (
+              <p className="hero__summary hero__summary--placed" data-hero-summary style={summaryStyle(at, stage)}>
+                {summary}
+              </p>
+            )}
+          </div>
+          {/* not in the stage: the tiles outlive the summary line, and leave the fixed layer to dock */}
+          {at && <IconRing at={at} mode={mode} />}
+        </>
       ) : (
         <div className="hero__tiles" data-hero-tiles>
           <p className="hero__summary" data-hero-summary>
             {summary}
           </p>
-          <IconRing />
+          <IconRing mode={mode} />
         </div>
       )}
     </section>

@@ -152,7 +152,7 @@ test('(e) scrolling back to the top restores the hero intact', async ({ page }) 
   await expect(tile).toBeFocused()
 })
 
-test('the tiles and the summary line leave with the hero, and the name is gone before sections show', async ({ page }) => {
+test('the summary line leaves with the hero, the tiles leave the tab order, and the name is gone before sections show', async ({ page }) => {
   await openHero(page)
   const stage = page.locator('.hero-stage')
   await scrollHero(page, 0.15)
@@ -162,7 +162,7 @@ test('the tiles and the summary line leave with the hero, and the name is gone b
   await scrollHero(page, 0.7)
   await settle(page)
   await expect(stage).toHaveAttribute('inert', '')
-  // keyboard: no tile is reachable once they are gone
+  // keyboard: no tile is reachable once the tiles have left the ring (in flight or docked)
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => document.activeElement?.classList.contains('icon-tile') ?? false)).toBe(false)
   expect(await page.locator('button.icon-tile').count()).toBe(5)

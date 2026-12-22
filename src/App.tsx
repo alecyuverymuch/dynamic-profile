@@ -1,5 +1,7 @@
 import './index.css'
 import { institutions } from './content/resume'
+import type { CSSProperties } from 'react'
+import { HERO_EXIT } from './scene/explodeShown'
 import { GlassScene } from './scene/GlassScene'
 import { useQualityTier } from './scene/useQualityTier'
 import { revealMode, useScrollTimeline } from './scroll/useScrollTimeline'
@@ -21,7 +23,11 @@ export default function App() {
       <div className={inHero ? 'vignette vignette--in-hero' : 'vignette'} aria-hidden="true" />
       <Hero />
       {/* `data-reveal` decides how the `.section-panel`s inside become visible: see index.css. */}
-      <main className="sections" data-reveal={revealMode(tier, reducedMotion)}>
+      <main
+        className="sections"
+        data-reveal={revealMode(tier, reducedMotion)}
+        style={{ '--panels-from': HERO_EXIT.panels[0], '--panels-to': HERO_EXIT.panels[1] } as CSSProperties}
+      >
         {institutions.map(institution => (
           <InstitutionSection key={institution.id} institution={institution} />
         ))}
