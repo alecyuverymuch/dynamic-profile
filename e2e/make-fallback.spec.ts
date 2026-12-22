@@ -1,0 +1,21 @@
+import { test } from '@playwright/test'
+import { openHero } from './helpers'
+
+/**
+ * Not a test: writes public/hero-fallback.jpg, the still shown where WebGL is missing.
+ * Run it with `npm run shot:fallback` after any change to the high-tier look.
+ */
+test.skip(!process.env.MAKE_FALLBACK, 'asset generator; run with `npm run shot:fallback`')
+test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+test.setTimeout(180_000)
+
+test('write public/hero-fallback.jpg', async ({ page }) => {
+  await openHero(page, '?tier=high&still=1')
+  await page.locator('.glass-scene canvas').screenshot({
+    path: 'public/hero-fallback.jpg',
+    type: 'jpeg',
+    quality: 82,
+    // the canvas alone: the page lays the same vignette over the image as over the canvas
+    style: '.vignette { display: none }',
+  })
+})

@@ -1,7 +1,8 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../state/store'
+import { AdaptiveRatio } from './AdaptiveRatio'
 import { Backing } from './Backing'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
@@ -9,7 +10,8 @@ import { GlassCapture } from './glassMaterial'
 import { CAMERA, worldSize } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
-import { SHARDS_URL, Shards, useShardRest } from './Shards'
+import { RATIO_RANGE } from './pixelRatio'
+import { Shards, ShardsGuard, shardsUrl, useShardRest } from './Shards'
 
 declare global {
   interface Window {
@@ -20,8 +22,17 @@ declare global {
   }
 }
 
-/** DEV only: `?still=1` freezes idle drift and grain so screenshots are deterministic. */
-const STILL = import.meta.env.DEV && new URLSearchParams(window.location.search).get('still') === '1'
+const QUERY = new URLSearchParams(import.meta.env.DEV ? window.location.search : '')
+/**
+ * DEV only: `?still=1` freezes idle drift, grain and the adaptive pixel ratio so
+ * screenshots are deterministic.
+ */
+const STILL = QUERY.get('still') === '1'
+/** DEV only: `?dpr=1.5` pins the pixel ratio, for measuring. */
+const PINNED_RATIO = Number(QUERY.get('dpr')) || null
+
+/** The low tier never renders above this pixel ratio. */
+const LOW_MAX_RATIO = 1.5
 
 const POINTER_LERP = 0.06
 /** Frames drawn with everything present before the scene is reported ready. */
@@ -30,7 +41,8 @@ const SETTLE_FRAMES = 3
 if (import.meta.env.DEV) window.__store = useStore
 
 function RestShards() {
-  return <Shards rest={useShardRest(SHARDS_URL)} />
+  const tier = useStore(s => s.tier)
+  return <Shards rest={useShardRest(shardsUrl(tier))} />
 }
 
 function Pane() {
@@ -67,17 +79,30 @@ function Pane() {
       <group ref={tilt} position={[Math.min(world.width * 0.5 * 0.3, 24), 5, 0]}>
         <Backing />
         <NameType />
-        <Suspense fallback={null}>
-          <RestShards />
-        </Suspense>
+        <ShardsGuard>
+          <Suspense fallback={null}>
+            <RestShards />
+          </Suspense>
+        </ShardsGuard>
         <Dust />
       </group>
     </>
   )
 }
 
-/** The real-time glass hero: a fixed, non-interactive layer behind the page. */
+/**
+ * The real-time glass hero: a non-interactive layer behind the page. Mount it only on
+ * the `high` and `low` tiers. It is fixed to the viewport, except under reduced motion,
+ * where it is the hero's own backdrop and scrolls away with it.
+ */
 export function GlassScene() {
+  const tier = useStore(s => s.tier)
+  const reducedMotion = useStore(s => s.reducedMotion)
+  const still = STILL || reducedMotion
+  /** The adaptive ratio once it has moved off the device's own. */
+  const [adapted, setAdapted] = useState<number | null>(null)
+  const high = tier === 'high'
+
   useEffect(() => {
     if (import.meta.env.DEV) window.__ready = false
     const onMove = (e: PointerEvent) =>
@@ -87,11 +112,13 @@ export function GlassScene() {
   }, [])
 
   return (
-    <div className="glass-scene" aria-hidden="true">
+    <div className={reducedMotion ? 'glass-scene glass-scene--in-hero' : 'glass-scene'} aria-hidden="true">
       <Canvas
-        dpr={[1, 2]}
+        dpr={high ? (PINNED_RATIO ?? adapted ?? [RATIO_RANGE.min, RATIO_RANGE.max]) : [1, LOW_MAX_RATIO]}
         camera={{ fov: CAMERA.fov, near: 1, far: 500, position: [0, 0, CAMERA.z] }}
-        gl={{ antialias: false, powerPreference: 'high-performance' }}
+        // The high tier antialiases in its effect chain. The low tier has none, so it is
+        // given the context's own; this is fixed when the context is created.
+        gl={{ antialias: !high, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping
           gl.toneMappingExposure = 1.05
@@ -101,7 +128,8 @@ export function GlassScene() {
         <GlassCapture>
           <Pane />
         </GlassCapture>
-        <Effects still={STILL} />
+        {high && <Effects still={still} />}
+        {high && !STILL && !PINNED_RATIO && <AdaptiveRatio onChange={setAdapted} />}
       </Canvas>
     </div>
   )

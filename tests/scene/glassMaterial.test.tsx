@@ -102,12 +102,44 @@ it('gives two components the same materials from one buffer and one capture pass
   expect(gl.setRenderTarget.mock.calls.map(c => c[0])).toEqual([gpu.targets[0], null])
 })
 
-it('builds no buffer and no capture pass outside the high tier', async () => {
+it('low tier: shared materials, but no buffer and no capture pass', async () => {
   const { useStore } = await import('../../src/state/store')
   useStore.getState().setTier('low')
   try {
-    function Consumer() {
+    const seen: Record<string, Materials> = {}
+    function Consumer({ id }: { id: string }) {
       const got = glass.useGlassMaterials('low')
+      seen[id] = { face: got.face, edge: got.edge }
+      return null
+    }
+    render(
+      <Capture>
+        <Consumer id="shards" />
+        <Consumer id="hover-border" />
+      </Capture>,
+    )
+    expect(seen.shards.face).toBeInstanceOf(THREE.MeshPhysicalMaterial)
+    expect(seen.shards.edge).toBeInstanceOf(THREE.MeshPhysicalMaterial)
+    expect(seen['hover-border']).toEqual(seen.shards)
+    // nothing is refracted on this tier
+    expect((seen.shards.face as THREE.MeshPhysicalMaterial).transmission).toBe(0)
+    expect((seen.shards.edge as THREE.MeshPhysicalMaterial).transmission).toBe(0)
+
+    expect(gpu.targets).toHaveLength(0)
+    const gl = runFrame()
+    expect(gl.render).not.toHaveBeenCalled()
+    expect(gl.setRenderTarget).not.toHaveBeenCalled()
+  } finally {
+    useStore.getState().setTier('high')
+  }
+})
+
+it('none tier: no materials, no buffer, no capture pass', async () => {
+  const { useStore } = await import('../../src/state/store')
+  useStore.getState().setTier('none')
+  try {
+    function Consumer() {
+      const got = glass.useGlassMaterials('none')
       expect(got.face).toBeNull()
       expect(got.edge).toBeNull()
       return null

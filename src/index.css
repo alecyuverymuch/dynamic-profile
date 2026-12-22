@@ -33,6 +33,38 @@ body {
   background: radial-gradient(ellipse at 55% 46%, transparent 45%, rgba(0, 0, 0, 0.6) 100%);
 }
 
+/*
+ * Reduced motion, or no canvas at all: the backdrop is the hero's own, one viewport
+ * tall at the top of the page, and scrolls away with it instead of sitting behind the
+ * text.
+ */
+.glass-scene--in-hero,
+.vignette--in-hero {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+}
+
+.hero {
+  position: relative;
+  min-height: 100vh;
+}
+
+/* The no-WebGL stand-in: a still of the same scene, filling the hero. */
+.hero__fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Task 5 fills this: the static row of icon tiles shown beneath the still image. */
+.hero__tiles {
+  position: relative;
+  z-index: 2;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

@@ -51,6 +51,31 @@ export const GLASS = {
   },
 }
 
+/**
+ * The low tier: the same glass with the expensive part taken out. Nothing is refracted,
+ * so there is no capture of the scene behind and no blur sampling; each piece is a clear
+ * coat laid over what is under it. Roughness, index, environment strength and the edge
+ * glow are the high tier's, so both read as the same material.
+ *
+ * Only what a surface throws back is drawn (the diffuse colour is black: clear glass has
+ * none), added on top of the scene behind, which `absorb` dims. The high tier's face and
+ * edge colours are used as the colour of the reflections.
+ *
+ * `curve`: there is no effect chain on this tier, so the reflection is added to pixels
+ * that are already tone mapped and encoded, where a little light counts for far more
+ * than it does in linear space, and the pane turns milky. Raising the encoded reflection
+ * to this power puts faint reflections back where the high tier has them and leaves the
+ * bright ones alone.
+ *
+ * Edge: `smoothest` is the roughness multiplier on the glassiest stretches, as on the
+ * high tier; `glow` scales the green leak, which flat facets facing the key light would
+ * otherwise show at full strength along their whole length.
+ */
+export const GLASS_LOW = {
+  face: { absorb: 0.1, curve: 1.2 },
+  edge: { absorb: 0.45, curve: 1.25, smoothest: 0.1, glow: 0.55 },
+}
+
 export { useGlassMaterials, type GlassMaterials } from './glassContext'
 
 /** The scene behind the glass is captured at most at this pixel ratio. */
@@ -128,12 +153,25 @@ function patchFace(material: THREE.Material, bend: THREE.Texture) {
   })
 }
 
+/** Low tier: bends the encoded output, see GLASS_LOW `curve`. */
+function patchCurve(shader: Shader, curve: number) {
+  shader.fragmentShader = replaceOnce(
+    shader.fragmentShader,
+    '#include <colorspace_fragment>',
+    `#include <colorspace_fragment>
+    gl_FragColor.rgb = pow(gl_FragColor.rgb, vec3(${curve.toFixed(3)}));`,
+    'output curve',
+  )
+}
+
 /**
  * Edge breakup: roughness and the green leak vary along each fracture face, and the leak
- * follows the key light, so no crack is lit the same from end to end.
+ * follows the key light, so no crack is lit the same from end to end. `curve` is for the
+ * low tier only.
  */
-function patchEdge(material: THREE.Material, breakup: THREE.Texture) {
-  extendShader(material, 'glass_edge_breakup', shader => {
+function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { curve: number; smoothest: number }) {
+  extendShader(material, low ? 'glass_edge_breakup_low' : 'glass_edge_breakup', shader => {
+    if (low) patchCurve(shader, low.curve)
     shader.uniforms.breakupMap = { value: breakup }
     shader.uniforms.breakupScale = { value: 1 / GLASS.edge.breakupTile }
     patchVertex(shader, false)
@@ -147,7 +185,7 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture) {
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
       vec4 breakup = texture2D(breakupMap, vPaneUv * breakupScale);
-      roughnessFactor *= mix(0.1, 1.0, breakup.r);`,
+      roughnessFactor *= mix(${(low?.smoothest ?? 0.1).toFixed(3)}, 1.0, breakup.r);`,
       'edge roughness',
     )
     // g: where the fracture face is deep enough to leak green; lit by the first point light
@@ -169,6 +207,93 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture) {
   })
 }
 
+/** envMapIntensity only applies to a material's own envMap, not to scene.environment. */
+function followEnvironment(scene: THREE.Scene, materials: (THREE.Material | null)[]) {
+  for (const material of materials as THREE.MeshPhysicalMaterial[]) {
+    if (material && material.envMap !== scene.environment) {
+      material.envMap = scene.environment
+      material.needsUpdate = true
+    }
+  }
+}
+
+type GlassSink = {
+  onFace: (m: THREE.Material | null) => void
+  onEdge: (m: THREE.Material | null) => void
+}
+
+/**
+ * The low tier's pair: two plain physical materials and three small textures. No render
+ * target and no extra pass; the only per-frame work is keeping the environment attached.
+ */
+function LowGlass({ onFace, onEdge }: GlassSink) {
+  const glass = useMemo(() => {
+    const textures = { grime: drawGrime(), waves: drawWaves(), breakup: drawEdgeBreakup() }
+    // reflection + behind * (1 - absorb): alpha dims what is behind but not the reflection
+    const overlay = {
+      color: '#000000',
+      metalness: 0,
+      transparent: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      depthWrite: false,
+      dithering: true,
+    } as const
+    const face = new THREE.MeshPhysicalMaterial({
+      ...overlay,
+      name: 'glass_face',
+      opacity: GLASS_LOW.face.absorb,
+      roughness: GLASS.face.roughness,
+      roughnessMap: textures.grime,
+      ior: GLASS.face.ior,
+      specularIntensity: GLASS.face.specularIntensity,
+      specularColor: GLASS.face.color,
+      envMapIntensity: GLASS.face.envMapIntensity,
+      normalMap: textures.waves,
+      normalScale: new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness),
+    })
+    extendShader(face, 'glass_face_low', shader => patchCurve(shader, GLASS_LOW.face.curve))
+    const edge = new THREE.MeshPhysicalMaterial({
+      ...overlay,
+      name: 'glass_edge',
+      // One normal per facet. The model's edge normals swing from the face's to the
+      // fracture's across each strip; with only a reflection to show, and this model's
+      // long segments, that reads as a twisted rope.
+      flatShading: true,
+      opacity: GLASS_LOW.edge.absorb,
+      roughness: GLASS.edge.roughness,
+      ior: GLASS.edge.ior,
+      specularColor: GLASS.edge.color,
+      emissive: GLASS.edge.glow,
+      emissiveIntensity: GLASS.edge.glowIntensity * GLASS_LOW.edge.glow,
+      envMapIntensity: GLASS.edge.envMapIntensity,
+    })
+    patchEdge(edge, textures.breakup, GLASS_LOW.edge)
+    return { textures, face, edge }
+  }, [])
+
+  useEffect(() => {
+    onFace(glass.face)
+    onEdge(glass.edge)
+    return () => {
+      onFace(null)
+      onEdge(null)
+    }
+  }, [glass, onFace, onEdge])
+  useEffect(
+    () => () => {
+      glass.face.dispose()
+      glass.edge.dispose()
+      Object.values(glass.textures).forEach(t => t.dispose())
+    },
+    [glass],
+  )
+
+  useFrame(({ scene }) => followEnvironment(scene, [glass.face, glass.edge]), -1)
+  return null
+}
+
 let captures = 0
 
 /**
@@ -176,13 +301,7 @@ let captures = 0
  * the backing, name and dust per frame, and the two material instances. Rendered only on
  * the high tier, once, by <GlassCapture>.
  */
-function HighGlass({
-  onFace,
-  onEdge,
-}: {
-  onFace: (m: THREE.Material | null) => void
-  onEdge: (m: THREE.Material | null) => void
-}) {
+function HighGlass({ onFace, onEdge }: GlassSink) {
   const size = useThree(s => s.size)
   const dpr = useThree(s => s.viewport.dpr)
   const scale = Math.min(dpr, BUFFER_MAX_DPR)
@@ -222,13 +341,7 @@ function HighGlass({
 
   useFrame(({ gl, scene, camera }) => {
     if (!face || !edge) return
-    // envMapIntensity only applies to a material's own envMap, not to scene.environment
-    for (const material of [face, edge] as THREE.MeshPhysicalMaterial[]) {
-      if (material.envMap !== scene.environment) {
-        material.envMap = scene.environment
-        material.needsUpdate = true
-      }
-    }
+    followEnvironment(scene, [face, edge])
     const toneMapping = gl.toneMapping
     gl.toneMapping = THREE.NoToneMapping
     face.visible = edge.visible = false
@@ -289,9 +402,9 @@ function HighGlass({
 
 /**
  * The single owner of the glass: mount once inside the Canvas, around everything that
- * uses glass. It builds the materials and the shared transmission buffer on the high tier
- * and nothing on the others. Components below it get the materials from
- * `useGlassMaterials`, which only reads.
+ * uses glass. On the high tier it builds the materials and the shared transmission buffer;
+ * on the low tier two plain materials and no buffer; on `none`, nothing. Components below
+ * it get the materials from `useGlassMaterials`, which only reads.
  */
 export function GlassCapture({ children }: { children?: ReactNode }) {
   if (useContext(GlassContext)) throw new Error('GlassCapture is already mounted above this one')
@@ -302,6 +415,7 @@ export function GlassCapture({ children }: { children?: ReactNode }) {
   return (
     <GlassContext.Provider value={shared}>
       {tier === 'high' && <HighGlass onFace={setFace} onEdge={setEdge} />}
+      {tier === 'low' && <LowGlass onFace={setFace} onEdge={setEdge} />}
       {children}
     </GlassContext.Provider>
   )

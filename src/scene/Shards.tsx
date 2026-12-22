@@ -1,12 +1,16 @@
-import { useLoader } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
+import { Component, use, useEffect, useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { useStore } from '../state/store'
+import { useStore, type Tier } from '../state/store'
 import { useGlassMaterials } from './glassMaterial'
 import { seededRandom } from './random'
 
 export const SHARDS_URL = `${import.meta.env.BASE_URL}models/shards.glb`
+export const SHARDS_LOW_URL = `${import.meta.env.BASE_URL}models/shards-low.glb`
+
+/** The model a tier draws: the full fracture on `high`, the 70-piece one otherwise. */
+export const shardsUrl = (tier: Tier): string => (tier === 'high' ? SHARDS_URL : SHARDS_LOW_URL)
 
 export type ShardRest = { name: string; position: [number, number, number]; rotation: [number, number, number] }
 
@@ -14,10 +18,34 @@ type ShardPart = { geometry: THREE.BufferGeometry; kind: 'face' | 'edge' }
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true
 
-/** Plain, uncompressed GLB, so the bare loader is enough: no decoder is bundled or fetched. */
+const models = new Map<string, Promise<THREE.Group | null>>()
+
+/**
+ * Plain, uncompressed GLB, so the bare loader is enough: no decoder is bundled or fetched.
+ * A model that cannot be fetched or parsed resolves to null instead of throwing: an error
+ * thrown inside the canvas is reported as uncaught even when a boundary handles it.
+ */
+function loadModel(url: string): Promise<THREE.Group | null> {
+  let model = models.get(url)
+  if (!model) {
+    model = new GLTFLoader().loadAsync(url).then(
+      gltf => gltf.scene,
+      (error: unknown) => {
+        console.warn(`Glass model ${url} did not load; showing the still image instead.`, error)
+        return null
+      },
+    )
+    models.set(url, model)
+  }
+  return model
+}
+
+const NO_NODES: THREE.Object3D[] = []
+
+/** The shard nodes of a model; empty if it failed to load. Suspends while it loads. */
 function useShardNodes(url: string): THREE.Object3D[] {
-  const { scene } = useLoader(GLTFLoader, url)
-  return useMemo(() => scene.children.filter(o => /^shard_\d{3}$/.test(o.name)), [scene])
+  const scene = use(loadModel(url))
+  return useMemo(() => scene?.children.filter(o => /^shard_\d{3}$/.test(o.name)) ?? NO_NODES, [scene])
 }
 
 /** Each shard's rest transform, as authored in the GLB. */
@@ -63,11 +91,49 @@ function useShardParts(url: string): Map<string, ShardPart[]> {
   }, [nodes])
 }
 
-/** Every shard at its rest transform, all sharing one face and one edge material. */
+const giveUp = () => useStore.getState().setTier('none')
+
+class RenderFailure extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    giveUp()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+/**
+ * Wraps everything that needs the model. If drawing it throws, or the browser takes the
+ * WebGL context away, the page drops to the `none` tier and shows the still image
+ * instead of an empty pane. (A model that fails to load is handled by <Shards> itself.)
+ * Put the Suspense boundary inside it.
+ */
+export function ShardsGuard({ children }: { children: ReactNode }) {
+  const canvas = useThree(s => s.gl.domElement)
+  useEffect(() => {
+    canvas.addEventListener('webglcontextlost', giveUp)
+    return () => canvas.removeEventListener('webglcontextlost', giveUp)
+  }, [canvas])
+  return <RenderFailure>{children}</RenderFailure>
+}
+
+/**
+ * Every shard at its rest transform, all sharing one face and one edge material.
+ * `rest` must come from `useShardRest(shardsUrl(tier))` for the current tier. If that
+ * model could not be loaded, the page drops to the `none` tier.
+ */
 export function Shards({ rest }: { rest: ShardRest[] }) {
   const tier = useStore(s => s.tier)
   const { face, edge } = useGlassMaterials(tier)
-  const parts = useShardParts(SHARDS_URL)
+  const parts = useShardParts(shardsUrl(tier))
+  const failed = parts.size === 0
+  useEffect(() => {
+    if (failed) giveUp()
+  }, [failed])
 
   return (
     <group name="shards">

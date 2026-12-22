@@ -6,9 +6,10 @@ test.setTimeout(180_000)
 /** Time for the pointer lerp to settle under the software renderer's low frame rate. */
 const SETTLE_MS = 2500
 
-test('hero renders high tier and is stable when still', async ({ page }) => {
+test('hero renders its tier (high on desktop, low on a phone) and is stable when still', async ({ page }, info) => {
   await openHero(page, '?still=1')
-  expect(await page.evaluate(() => window.__store.getState().tier)).toBe('high')
+  const expected = info.project.name === 'mobile' ? 'low' : 'high'
+  expect(await page.evaluate(() => window.__store.getState().tier)).toBe(expected)
   const a = await page.screenshot()
   const b = await page.screenshot()
   expect(Buffer.compare(a, b)).toBe(0)

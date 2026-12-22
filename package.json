@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc -b",
-    "fracture": "/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --preview && /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --low"
+    "fracture": "/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --preview && /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --low",
+    "shot:fallback": "MAKE_FALLBACK=1 playwright test e2e/make-fallback.spec.ts --project=desktop"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

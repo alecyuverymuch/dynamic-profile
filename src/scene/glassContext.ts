@@ -19,10 +19,10 @@ export const GlassContext = createContext<GlassMaterials | null>(null)
 /**
  * The shared face and edge materials. Safe to call from any number of components under
  * <GlassCapture>: it reads the shared pair and creates nothing. Both are null until the
- * materials have mounted, and on tiers other than `high` (only that branch is built so far).
+ * materials have mounted, and always on the `none` tier, which draws nothing.
  */
 export function useGlassMaterials(tier: Tier): GlassMaterials {
   const shared = useContext(GlassContext)
   if (!shared) throw new Error('useGlassMaterials must be called under <GlassCapture>')
-  return tier === 'high' ? shared : NO_GLASS
+  return tier === 'none' ? NO_GLASS : shared
 }

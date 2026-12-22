@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openHero } from './helpers'
+
+test.setTimeout(180_000)
+
+const SITE = 'http://localhost:5173/'
+const tier = (page: Page) => page.evaluate(() => window.__store.getState().tier)
+
+async function expectStillImage(page: Page) {
+  const image = page.locator('#hero img[data-hero-fallback]')
+  await expect(image).toBeVisible({ timeout: 90_000 })
+  // the file is really there and decoded, not a broken-image box
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1920)
+  expect(await tier(page)).toBe('none')
+  await expect(page.locator('#hero canvas')).toHaveCount(0)
+  await expect(page.locator('canvas')).toHaveCount(0)
+}
+
+test('no WebGL: the still image stands in and the canvas is never mounted', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext
+    let mounted = false
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      if (kind === 'webgl2' || kind === 'webgl' || kind === 'experimental-webgl') return null
+      return (real as (...a: unknown[]) => unknown).call(this, kind, ...rest)
+    } as typeof real
+    new MutationObserver(() => {
+      if (document.querySelector('canvas')) mounted = true
+      ;(window as unknown as { __canvasSeen: boolean }).__canvasSeen = mounted
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto(SITE)
+  await expectStillImage(page)
+  expect(await page.evaluate(() => (window as unknown as { __canvasSeen?: boolean }).__canvasSeen)).not.toBe(true)
+  await page.screenshot({ path: 'e2e/shots/t4-none.png' })
+})
+
+test('model fails to load: falls back to the still image without an uncaught error', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  // whichever model this project's tier asks for
+  await page.route('**/models/shards*.glb', r => r.abort())
+  await page.goto(SITE)
+  await expectStillImage(page)
+  await page.waitForTimeout(500)
+  expect(errors).toEqual([])
+})
+
+test('WebGL context lost: falls back to the still image', async ({ page }) => {
+  await openHero(page, '?still=1')
+  await page.evaluate(() => {
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!
+    gl.getExtension('WEBGL_lose_context')!.loseContext()
+  })
+  await expectStillImage(page)
+})
+
+test('low tier loads the small model only', async ({ page }) => {
+  const models: string[] = []
+  page.on('request', r => {
+    if (r.url().endsWith('.glb')) models.push(new URL(r.url()).pathname)
+  })
+  await openHero(page, '?tier=low&still=1')
+  expect(await tier(page)).toBe('low')
+  expect(models).toContain('/models/shards-low.glb')
+  expect(models).not.toContain('/models/shards.glb')
+  await expect(page.locator('img[data-hero-fallback]')).toHaveCount(0)
+})
+
+test('reduced motion: nothing moves on its own, and the glass belongs to the hero', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openHero(page)
+  expect(await page.evaluate(() => window.__store.getState().reducedMotion)).toBe(true)
+  const a = await page.screenshot()
+  await page.waitForTimeout(1000)
+  const b = await page.screenshot()
+  expect(Buffer.compare(a, b)).toBe(0)
+  const wrapper = await page.locator('.glass-scene').evaluate(el => {
+    const style = getComputedStyle(el)
+    return { position: style.position, height: el.getBoundingClientRect().height }
+  })
+  expect(wrapper.position).toBe('absolute')
+  expect(wrapper.height).toBe(page.viewportSize()!.height)
+})
+
+test('without the preference the glass stays fixed behind the page', async ({ page }) => {
+  await openHero(page, '?still=1')
+  expect(await page.evaluate(() => window.__store.getState().reducedMotion)).toBe(false)
+  expect(await page.locator('.glass-scene').evaluate(el => getComputedStyle(el).position)).toBe('fixed')
+})
