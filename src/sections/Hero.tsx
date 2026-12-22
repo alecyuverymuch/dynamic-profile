@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { summary } from '../content/resume'
+import { HERO_EXIT } from '../scene/explodeShown'
 import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
@@ -55,6 +56,12 @@ function summaryStyle(at: HeroPixels, stage: Size) {
  * summary line under it and the five institution tiles. On the `high` and `low` tiers the
  * tiles ring the impact point, in a layer that covers exactly the canvas's box; on the
  * `none` tier they are a static row under the still image.
+ *
+ * On the live tiers without reduced motion the section is 220vh tall (`.hero--scroll`): that
+ * height is the scroll range of the explosion (`useScrollTimeline`). The tiles and the
+ * summary line stay fixed on screen through it, fade as `--explode` rises (index.css) and
+ * are inert once they are gone; scrolling back restores them. The tile elements stay
+ * mounted throughout.
  */
 export function Hero() {
   const tier = useStore(s => s.tier)
@@ -62,6 +69,13 @@ export function Hero() {
   const [stageRef, stage] = useElementSize()
   const at = useMemo(() => stage && heroPixels(stage), [stage])
   const live = tier !== 'none'
+  const scrolls = live && !reducedMotion
+  const gone = useStore(s => s.explode >= HERO_EXIT.stage[1]) && scrolls
+
+  // a tile that can no longer be pointed at is not hovered
+  useEffect(() => {
+    if (gone) useStore.getState().setHovered(null)
+  }, [gone])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
@@ -70,23 +84,21 @@ export function Hero() {
   }, [at, live])
 
   return (
-    <section id="hero" className="hero" data-tier={tier}>
+    <section id="hero" className={scrolls ? 'hero hero--scroll' : 'hero'} data-tier={tier}>
       {!live && (
         <img className="hero__fallback" data-hero-fallback src={FALLBACK_IMAGE} alt="" width={1920} height={1080} />
       )}
       <h1 className="sr-only">Alec Yu</h1>
       {live ? (
-        <>
+        // Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion.
+        <div ref={stageRef} className={reducedMotion ? 'hero-stage hero-stage--in-hero' : 'hero-stage'} inert={gone}>
           {at && stage && (
             <p className="hero__summary hero__summary--placed" data-hero-summary style={summaryStyle(at, stage)}>
               {summary}
             </p>
           )}
-          {/* Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion. */}
-          <div ref={stageRef} className={reducedMotion ? 'hero-stage hero-stage--in-hero' : 'hero-stage'}>
-            {at && <IconRing at={at} />}
-          </div>
-        </>
+          {at && <IconRing at={at} />}
+        </div>
       ) : (
         <div className="hero__tiles" data-hero-tiles>
           <p className="hero__summary" data-hero-summary>

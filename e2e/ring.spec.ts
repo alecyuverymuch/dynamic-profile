@@ -33,9 +33,16 @@ test('each tile is labelled and asks for its section', async ({ page }) => {
     const tile = page.locator(`[data-icon=${id}]`)
     await expect(tile).toHaveAttribute('aria-label', `Go to ${name}`)
     await tile.click()
-    // TODO(Task 8): the sections do not exist yet. Replace with: `#section-<id>` top is
-    // within 80 px of the viewport top within 2 s.
     expect(await page.evaluate(() => window.__lastScroll)).toBe(id)
+    // the section (a TODO(Task 8) stub for now) is brought to the top of the viewport
+    await expect
+      .poll(() => page.evaluate(id => document.getElementById(`section-${id}`)!.getBoundingClientRect().top, id), {
+        timeout: 15_000,
+      })
+      .toBeLessThan(80)
+    // back to the hero, where the tiles are live again, for the next one
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await expect(page.locator('.hero-stage')).not.toHaveAttribute('inert', '')
   }
 })
 
@@ -47,13 +54,15 @@ test('keyboard: the first tab stop is Accenture, focus marks it hovered, Enter a
   }
   await expect(page.locator('[data-icon=accenture]')).toBeFocused()
   expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe('accenture')
-  await page.keyboard.press('Enter')
-  // TODO(Task 8): replace with: document.activeElement is the Accenture section's h2.
-  expect(await page.evaluate(() => window.__lastScroll)).toBe('accenture')
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe('troutwood')
   await page.locator('[data-icon=troutwood]').blur()
   expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe(null)
+  // Enter on a tile goes to its section and hands focus to the section's heading
+  await page.locator('[data-icon=accenture]').focus()
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => window.__lastScroll)).toBe('accenture')
+  expect(await page.evaluate(() => document.activeElement === document.querySelector('#section-accenture h2'))).toBe(true)
 })
 
 test('resize: tiles, name and summary stay in view and apart', async ({ page }, info) => {

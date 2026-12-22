@@ -8,6 +8,8 @@
 
 :root {
   --ground: #07090a;
+  /* Progress of the glass flying apart, 0..1. Kept current by useScrollTimeline. */
+  --explode: 0;
   color-scheme: dark;
 }
 
@@ -48,6 +50,16 @@ body {
 .hero {
   position: relative;
   min-height: 100vh;
+}
+
+/*
+ * While the glass is live and motion is allowed, the hero's height is the scroll range of
+ * the explosion: --explode is how far the hero has left through the top of the viewport.
+ * At 220vh the first section enters the viewport at 0.55 and its top is two thirds of the
+ * way down the screen at 0.7, when it starts to show.
+ */
+.hero--scroll {
+  height: 220vh;
 }
 
 /*
@@ -97,6 +109,7 @@ body {
   z-index: 2;
   max-width: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
 }
 
 /* Covers exactly the canvas's box; holds the icon ring. */
@@ -105,6 +118,20 @@ body {
   inset: 0;
   z-index: 2;
   pointer-events: none;
+}
+
+/*
+ * The tiles and the summary line leave with the glass: gone by --explode 0.28
+ * (HERO_EXIT.stage in explodeShown.ts), after which Hero marks the layer inert.
+ */
+.hero--scroll .hero-stage {
+  opacity: clamp(0, calc(1 - (var(--explode) - 0.03) / 0.25), 1);
+  /* its own layer from the start: promoting it when the fade begins stalls a frame */
+  will-change: opacity;
+}
+
+.hero-stage[inert] {
+  visibility: hidden;
 }
 
 .hero-stage--in-hero {
@@ -166,6 +193,46 @@ body {
   background: currentColor;
   -webkit-mask: center / contain no-repeat;
   mask: center / contain no-repeat;
+}
+
+/* The resume sections: above the canvas and the vignette. */
+.sections {
+  position: relative;
+  z-index: 3;
+}
+
+/*
+ * A section panel appears as the glass clears. Which rule applies is set by data-reveal
+ * on an ancestor (revealMode in useScrollTimeline.ts); with none, panels are visible.
+ * - scroll: invisible until --explode reaches 0.7, fully visible from 0.9.
+ * - observe (reduced motion): fades in once it has entered the viewport.
+ */
+[data-reveal='scroll'] .section-panel {
+  opacity: clamp(0, calc((var(--explode) - 0.7) / 0.2), 1);
+}
+
+[data-reveal='observe'] .section-panel {
+  opacity: 0;
+  transition: opacity 200ms linear;
+}
+
+[data-reveal='observe'] .section-panel.is-in-view {
+  opacity: 1;
+}
+
+/* TODO(Task 8): placeholder sections, to be replaced with the real ones. */
+.section-stub {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 12vh clamp(16px, 6vw, 96px);
+  color: #eef4f2;
+  font: 500 17px / 1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.section-stub h2 {
+  margin: 0;
+  font-size: clamp(28px, 5vmin, 44px);
+  outline: none;
 }
 
 .sr-only {

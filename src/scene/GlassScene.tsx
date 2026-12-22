@@ -6,6 +6,7 @@ import { AdaptiveRatio } from './AdaptiveRatio'
 import { Backing } from './Backing'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
+import { explodeShown } from './explodeShown'
 import { GlassCapture } from './glassMaterial'
 import { HoverShards } from './HoverShards'
 import { CAMERA, heroLayout, IDLE_TILT, namePlacement, TILT } from './layout'
@@ -20,6 +21,10 @@ declare global {
     __ready?: boolean
     /** DEV only: the zustand store. */
     __store?: typeof useStore
+    /** DEV only: the explosion progress as last drawn (it trails `store.explode`). */
+    __explodeShown?: number
+    /** DEV only: the canvas's current frame loop. */
+    __frameloop?: 'always' | 'demand'
   }
 }
 
@@ -36,6 +41,10 @@ const PINNED_RATIO = Number(QUERY.get('dpr')) || null
 const LOW_MAX_RATIO = 1.5
 
 const POINTER_LERP = 0.06
+/** The drawn explosion closes this share of its gap to the scroll position per 60 fps frame. */
+const EXPLODE_LERP = 0.2
+/** Closer than this, it is there. */
+const EXPLODE_SNAP = 2e-4
 /** Frames drawn with everything present before the scene is reported ready. */
 const SETTLE_FRAMES = 3
 
@@ -46,23 +55,48 @@ function RestShards() {
   return <Shards rest={useShardRest(shardsUrl(tier))} />
 }
 
-function Pane() {
+/**
+ * `onCleared(true)` once the explosion is drawn complete (no shard left to draw),
+ * `onCleared(false)` when it is drawn less than complete again.
+ */
+function Pane({ onCleared }: { onCleared: (cleared: boolean) => void }) {
   const tilt = useRef<THREE.Group>(null)
   const pointer = useRef({ x: 0, y: 0 })
   const settled = useRef(0)
+  const cleared = useRef(false)
+  /** Time the scene has actually been running; the frame loop's own clock restarts. */
+  const time = useRef(0)
   const { width, height } = useThree(s => s.size)
   // recomputed whenever the canvas is resized
   const layout = useMemo(() => heroLayout({ width, height }), [width, height])
   const name = useMemo(() => namePlacement(layout), [layout])
 
-  useFrame(({ clock }, delta) => {
+  // First in every frame: move the drawn explosion toward the scroll position.
+  useFrame((_, delta) => {
+    const { explode, reducedMotion } = useStore.getState()
+    const gap = explode - explodeShown.value
+    if (explodeShown.snap || STILL || reducedMotion || Math.abs(gap) < EXPLODE_SNAP) explodeShown.value = explode
+    else explodeShown.value += gap * (1 - Math.pow(1 - EXPLODE_LERP, Math.min(delta, 0.1) * 60))
+    if (import.meta.env.DEV) window.__explodeShown = explodeShown.value
+    // only once the shards are in and have been drawn: until then a deep link's frame
+    // loop must keep running, or the model would never be shown at all
+    const now = explodeShown.value >= 1 && settled.current > SETTLE_FRAMES
+    if (now !== cleared.current) {
+      cleared.current = now
+      onCleared(now)
+    }
+  }, -3)
+
+  useFrame((_, delta) => {
     const { pointer: target, reducedMotion } = useStore.getState()
     // 0.06 per frame at 60 fps, independent of the actual frame rate
     const k = 1 - Math.pow(1 - POINTER_LERP, delta * 60)
     pointer.current.x += (target.x - pointer.current.x) * k
     pointer.current.y += (target.y - pointer.current.y) * k
     const idle = STILL || reducedMotion ? 0 : 1
-    const t = clock.elapsedTime
+    // a frame after a pause (the loop was on demand) is not a long frame
+    time.current += Math.min(delta, 0.1)
+    const t = time.current
     tilt.current?.rotation.set(
       pointer.current.y * TILT.x + Math.cos(t * 0.2) * IDLE_TILT.x * idle,
       pointer.current.x * TILT.y + Math.sin(t * 0.25) * IDLE_TILT.y * idle,
@@ -70,10 +104,11 @@ function Pane() {
     )
   }, -2)
 
+  // Counts frames drawn with everything present; in DEV, reports the scene ready.
   useFrame(({ scene }) => {
-    if (!import.meta.env.DEV || window.__ready) return
+    if (settled.current > SETTLE_FRAMES) return
     if (!scene.getObjectByName('shard_000') || !scene.getObjectByName('name-type')) return
-    if (++settled.current > SETTLE_FRAMES) window.__ready = true
+    if (++settled.current > SETTLE_FRAMES && import.meta.env.DEV) window.__ready = true
   })
 
   return (
@@ -110,6 +145,11 @@ export function GlassScene() {
   /** The adaptive ratio once it has moved off the device's own. */
   const [adapted, setAdapted] = useState<number | null>(null)
   const high = tier === 'high'
+  // Nothing moves once the explosion is complete and drawn so: the backing is then only
+  // redrawn when something asks for a frame (a resize).
+  const atEnd = useStore(s => s.explode === 1)
+  const [cleared, setCleared] = useState(false)
+  const frameloop = atEnd && cleared ? 'demand' : 'always'
 
   useEffect(() => {
     if (import.meta.env.DEV) window.__ready = false
@@ -119,9 +159,22 @@ export function GlassScene() {
     return () => window.removeEventListener('pointermove', onMove)
   }, [])
 
+  useEffect(() => {
+    if (import.meta.env.DEV) window.__frameloop = frameloop
+  }, [frameloop])
+
+  // a new canvas starts by drawing the explosion where the page already is
+  useEffect(
+    () => () => {
+      explodeShown.snap = true
+    },
+    [],
+  )
+
   return (
     <div className={reducedMotion ? 'glass-scene glass-scene--in-hero' : 'glass-scene'} aria-hidden="true">
       <Canvas
+        frameloop={frameloop}
         dpr={high ? (PINNED_RATIO ?? adapted ?? [RATIO_RANGE.min, RATIO_RANGE.max]) : [1, LOW_MAX_RATIO]}
         camera={{ fov: CAMERA.fov, near: 1, far: 500, position: [0, 0, CAMERA.z] }}
         // The high tier antialiases in its effect chain. The low tier has none, so it is
@@ -134,7 +187,7 @@ export function GlassScene() {
       >
         <color attach="background" args={['#030404']} />
         <GlassCapture>
-          <Pane />
+          <Pane onCleared={setCleared} />
         </GlassCapture>
         {high && <Effects still={still} />}
         {high && !STILL && !PINNED_RATIO && <AdaptiveRatio onChange={setAdapted} />}

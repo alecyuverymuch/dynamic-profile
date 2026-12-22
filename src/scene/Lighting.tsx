@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { explodeShown, fadeOut, HERO_EXIT } from './explodeShown'
 
 /**
  * The room the glass and the mirror reflect: near-black with a long strip light above,
@@ -66,11 +67,15 @@ function buildRoomEnvironment(gl: THREE.WebGLRenderer): THREE.WebGLRenderTarget 
   return target
 }
 
+const KEY_INTENSITY = 1500
+const FILL_INTENSITY = 600
+
 /** Environment map plus the two point lights. Light 1 follows the smoothed pointer. */
 export function Lighting({ pointer }: { pointer: RefObject<{ x: number; y: number }> }) {
   const gl = useThree(s => s.gl)
   const scene = useThree(s => s.scene)
   const key = useRef<THREE.PointLight>(null)
+  const fill = useRef<THREE.PointLight>(null)
 
   useLayoutEffect(() => {
     const target = buildRoomEnvironment(gl)
@@ -83,12 +88,17 @@ export function Lighting({ pointer }: { pointer: RefObject<{ x: number; y: numbe
 
   useFrame(() => {
     key.current?.position.set(-40 + pointer.current.x * 60, 30 - pointer.current.y * 40, 60)
+    // with the glass gone the lamps' pools on the backing would read as glows behind the
+    // sections: they dim to a low sheen (HERO_EXIT.lamps)
+    const dim = 1 - (1 - HERO_EXIT.lampsTo) * (1 - fadeOut(HERO_EXIT.lamps, explodeShown.value))
+    if (key.current) key.current.intensity = KEY_INTENSITY * dim
+    if (fill.current) fill.current.intensity = FILL_INTENSITY * dim
   }, -2)
 
   return (
     <>
-      <pointLight ref={key} color="#9fd3d6" intensity={1500} decay={2} position={[-40, 30, 60]} />
-      <pointLight color="#ffffff" intensity={600} decay={2} position={[50, -20, 50]} />
+      <pointLight ref={key} color="#9fd3d6" intensity={KEY_INTENSITY} decay={2} position={[-40, 30, 60]} />
+      <pointLight ref={fill} color="#ffffff" intensity={FILL_INTENSITY} decay={2} position={[50, -20, 50]} />
     </>
   )
 }

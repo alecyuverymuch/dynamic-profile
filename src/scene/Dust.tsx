@@ -1,8 +1,12 @@
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { explodeShown, fadeOut, HERO_EXIT } from './explodeShown'
 import { seededRandom } from './random'
 
-/** Loose dust lying on and just above the pane. */
+const OPACITY = 0.55
+
+/** Loose dust lying on and just above the pane. It leaves with the glass. */
 export function Dust() {
   const geometry = useMemo(() => {
     const random = seededRandom(7)
@@ -18,9 +22,17 @@ export function Dust() {
     return g
   }, [])
 
+  const points = useRef<THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>>(null)
+  useFrame(() => {
+    if (!points.current) return
+    const fade = fadeOut(HERO_EXIT.dust, explodeShown.value)
+    points.current.visible = fade > 0
+    points.current.material.opacity = OPACITY * fade
+  }, -2)
+
   return (
-    <points geometry={geometry}>
-      <pointsMaterial color="#ffffff" size={0.22} transparent opacity={0.55} depthWrite={false} />
+    <points ref={points} geometry={geometry}>
+      <pointsMaterial color="#ffffff" size={0.22} transparent opacity={OPACITY} depthWrite={false} />
     </points>
   )
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { institutions } from '../content/resume'
 import type { InstitutionId } from '../content/types'
 import { useStore } from '../state/store'
+import { explodeShown, HERO_EXIT } from './explodeShown'
 import { useGlassMaterials } from './glassMaterial'
 import { hoverLamp } from './hoverLamp'
 import { HOVER, hoverPlacement } from './hoverPlacement'
@@ -166,7 +167,12 @@ export function HoverShards() {
 
   useFrame(({ camera }, delta) => {
     const s = state.current
-    const { hoveredId, pointer, reducedMotion } = useStore.getState()
+    const { pointer, reducedMotion, explode } = useStore.getState()
+    // the border belongs to the hero at rest: it dissolves the moment the glass starts to
+    // lift, and is simply off once the tiles are fading
+    const leaving = explode > 0 || explodeShown.value > 0
+    const hoveredId = leaving ? null : useStore.getState().hoveredId
+    if (explodeShown.value >= HERO_EXIT.borderOff) s.formed = 0
     // the spring is stepped over at most this long; the formation runs on the real time
     const dt = Math.min(delta, 0.1)
 

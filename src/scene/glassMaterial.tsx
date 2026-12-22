@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../state/store'
+import { explodeShown } from './explodeShown'
 import { GlassContext } from './glassContext'
 import { hoverLamp } from './hoverLamp'
 import { drawBend, drawEdgeBreakup, drawGrime, drawWaves } from './glassTextures'
@@ -364,6 +365,8 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
   useFrame(({ gl, scene, camera }) => {
     if (!face || !edge) return
     followEnvironment(scene, [face, edge])
+    // the explosion is complete: no glass is drawn, so nothing reads the capture
+    if (explodeShown.value >= 1) return
     const toneMapping = gl.toneMapping
     gl.toneMapping = THREE.NoToneMapping
     face.visible = edge.visible = false

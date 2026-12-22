@@ -19,6 +19,9 @@ const deviceRatio = () => Math.min(RATIO_RANGE.max, Math.max(RATIO_RANGE.min, wi
  */
 export function AdaptiveRatio({ onChange }: { onChange: (ratio: number) => void }) {
   const size = useThree(s => s.size)
+  // 'demand' while the explosion is complete: frames then come only when something
+  // changes, and the time between them says nothing about the load
+  const running = useThree(s => s.frameloop === 'always')
   const state = useRef(initialRatioState(deviceRatio()))
   const frames = useRef<number[]>([])
   const elapsed = useRef(0)
@@ -31,7 +34,16 @@ export function AdaptiveRatio({ onChange }: { onChange: (ratio: number) => void 
     elapsed.current = 0
   }, [size.width, size.height])
 
+  // Stopping or restarting the loop starts a fresh window. The first frames after a
+  // restart are left out as well: the first one's delta spans the whole pause.
+  useEffect(() => {
+    frames.current = []
+    elapsed.current = 0
+    if (running) skip.current = Math.max(skip.current, SETTLE_FRAMES)
+  }, [running])
+
   useFrame((_, delta) => {
+    if (!running) return
     if (skip.current > 0) {
       skip.current--
       return
