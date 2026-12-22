@@ -38,9 +38,8 @@ function drawName(): THREE.CanvasTexture {
 
 /**
  * The owner's name in huge type, lying on the mirror so the shards bend and offset it.
- * `position` and `scale` come from `namePlacement(heroLayout(size))`. Once the glass has
- * lifted off it stands in the clear for a moment, then dims out (`HERO_EXIT.name`) before
- * the first section arrives.
+ * `position` and `scale` come from `namePlacement(heroLayout(size))`. It dims out as the
+ * glass lifts off it (`HERO_EXIT.name`), well before the first section arrives.
  */
 export function NameType({ position, scale }: { position: [number, number, number]; scale: number }) {
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null)

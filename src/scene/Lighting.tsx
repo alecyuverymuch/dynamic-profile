@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
-import { explodeShown, fadeOut, HERO_EXIT } from './explodeShown'
+import { explodeShown, lampLevel } from './explodeShown'
 
 /**
  * The room the glass and the mirror reflect: near-black with a long strip light above,
@@ -89,8 +89,8 @@ export function Lighting({ pointer }: { pointer: RefObject<{ x: number; y: numbe
   useFrame(() => {
     key.current?.position.set(-40 + pointer.current.x * 60, 30 - pointer.current.y * 40, 60)
     // with the glass gone the lamps' pools on the backing would read as glows behind the
-    // sections: they dim to a low sheen (HERO_EXIT.lamps)
-    const dim = 1 - (1 - HERO_EXIT.lampsTo) * (1 - fadeOut(HERO_EXIT.lamps, explodeShown.value))
+    // sections: they go out as it clears, and come back on the way up (HERO_EXIT.lamps)
+    const dim = lampLevel(explodeShown.value)
     if (key.current) key.current.intensity = KEY_INTENSITY * dim
     if (fill.current) fill.current.intensity = FILL_INTENSITY * dim
   }, -2)

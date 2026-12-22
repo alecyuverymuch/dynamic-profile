@@ -3,13 +3,13 @@ import { seededRandom } from './random'
 /** Values of the hover border, used by <HoverShards>. Lengths are shares of the tile's edge. */
 export const HOVER = {
   /** Pieces in the border. */
-  count: 14,
+  count: 20,
   /** Half-extent of the rounded square the pieces lie along. */
-  radius: 0.64,
+  radius: 0.7,
   /** Length of a piece of relative scale 1, along its long axis. */
-  length: 0.4,
+  length: 0.46,
   /** Thickness of every piece. Thicker than the pane's shards beside a tile: the fracture edge is what is seen. */
-  thickness: 0.26,
+  thickness: 0.4,
   /** Whole formation and whole dissolve, start of the first piece to end of the last. */
   formMs: 320,
   dissolveMs: 220,
@@ -33,7 +33,7 @@ export const HOVER = {
    * glass has no effect chain and a curve that holds faint reflections down, so it needs
    * `low` times the light for the same reading.
    */
-  light: { color: '#dff3ee', intensity: 45000, low: 10, height: 1.3, travel: 1, reach: 2.3 },
+  light: { color: '#dff3ee', intensity: 90000, low: 10, height: 1.0, travel: 1, reach: 2.0 },
 }
 
 export interface HoverPiece {

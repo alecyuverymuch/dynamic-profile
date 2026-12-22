@@ -78,10 +78,23 @@ it('flightAt writes the same pose into a reused object', () => {
 it('the hero leaves in order: tiles, then the name, before the first section shows at 0.7', async () => {
   const { fadeOut, HERO_EXIT } = await import('../../src/scene/explodeShown')
   expect(fadeOut(HERO_EXIT.stage, 0)).toBe(1)
-  expect(fadeOut(HERO_EXIT.name, 0.4)).toBe(1)
+  // the name starts to clear as the first shards lift, and is gone by 0.45
+  expect(fadeOut(HERO_EXIT.name, 0)).toBe(1)
+  expect(HERO_EXIT.name[0]).toBeLessThanOrEqual(0.05)
+  expect(fadeOut(HERO_EXIT.name, 0.2)).toBeLessThan(1)
+  expect(fadeOut(HERO_EXIT.name, 0.45)).toBe(0)
   expect(HERO_EXIT.stage[1]).toBeLessThanOrEqual(0.7)
   expect(fadeOut(HERO_EXIT.name, 0.7)).toBe(0)
   expect(fadeOut(HERO_EXIT.dust, 0.7)).toBe(0)
   // every shard has gone before the last of the fade, behind the camera
   for (let seed = 0; seed < 247; seed++) expect(shardTransform(rest, 1, seed).opacity).toBe(0)
+})
+
+it('the lamps are at full strength at rest and out once the glass has gone', async () => {
+  const { lampLevel } = await import('../../src/scene/explodeShown')
+  expect(lampLevel(0)).toBe(1)
+  expect(lampLevel(0.3)).toBe(1)
+  expect(lampLevel(1)).toBe(0)
+  // and back on the way up
+  expect(lampLevel(0.6)).toBeGreaterThan(0)
 })

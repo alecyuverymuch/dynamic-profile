@@ -26,15 +26,25 @@ export const HERO_EXIT = {
   stage: [0.03, 0.28],
   /** The dust lying on the glass goes with it. */
   dust: [0.02, 0.3],
-  /** The name is left in the clear once the glass has lifted, then dims out. */
-  name: [0.46, 0.66],
-  /** The point lights dim over this range, to `lampsTo` of their strength. */
-  lamps: [0.5, 0.9],
-  lampsTo: 0.3,
+  /**
+   * The name starts to clear as the first shards lift off it and is gone before the
+   * middle of the scroll, so the flight is not read as a name with glass in front of it.
+   */
+  name: [0.03, 0.45],
+  /**
+   * The point lights dim over this range, to nothing: with the glass gone, their pools on
+   * the metal backing would read as glows behind the sections.
+   */
+  lamps: [0.4, 0.8],
 } as const
 
 /** 1 before `range`, 0 after it, smooth in between. */
 export function fadeOut([from, to]: readonly [number, number], progress: number): number {
   const x = Math.min(1, Math.max(0, (progress - from) / (to - from)))
   return 1 - x * x * (3 - 2 * x)
+}
+
+/** Strength of the scene's point lights, as a share of P5's: 1 at rest, 0 once the glass is gone. */
+export function lampLevel(progress: number): number {
+  return fadeOut(HERO_EXIT.lamps, progress)
 }

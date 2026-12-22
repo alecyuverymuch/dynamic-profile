@@ -80,6 +80,40 @@ export const GLASS_LOW = {
 
 export { useGlassMaterials, type GlassMaterials } from './glassContext'
 
+/**
+ * How the glass changes once it is in flight. At rest the pane is uneven: the face bends
+ * and wedges what is seen through it, its grime and reflections vary, and the edges'
+ * finish varies along the fracture. On a piece turning in the air that
+ * reads as bent foil, not a slab. So, as the pieces lift (`explodeShown` 0 to `over`),
+ * the face's bend, wedge and wobble fade out, the grime gives way to a clear finish, and
+ * the edges take one even finish instead of the breakup map: rigid, flat, with clean
+ * glints. (Shading the edges facet by facet was tried: the fracture faces are finely
+ * triangulated, and it read as low-poly.) All of it is uniforms; nothing recompiles.
+ */
+const GLASS_FLIGHT = {
+  over: [0, 0.18] as const,
+  /** In flight, the edge's roughness multiplier everywhere (at rest it runs 0.1 to 1 along the breakup map). */
+  edgeRoughness: 0.2,
+  /** In flight, the green leak everywhere on the edge (at rest 0 or 1 along the breakup map). */
+  edgeLeak: 0.15,
+  /** In flight, the face's roughness everywhere (at rest 0.5 times the grime map). */
+  faceRoughness: 0.12,
+}
+
+/** 0 at rest, 1 once the pieces are in flight. */
+function inFlight(progress: number): number {
+  const [from, to] = GLASS_FLIGHT.over
+  const x = Math.min(1, Math.max(0, (progress - from) / (to - from)))
+  return x * x * (3 - 2 * x)
+}
+
+/** Uniforms shared by every glass shader, written once per frame by <GlassCapture>. */
+const flight = {
+  wedge: { value: GLASS.face.wedge },
+  /** `inFlight` of the drawn explosion. */
+  amount: { value: 0 },
+}
+
 /** The scene behind the glass is captured at most at this pixel ratio. */
 const BUFFER_MAX_DPR = 1.5
 
@@ -136,12 +170,23 @@ function patchFace(material: THREE.Material, bend: THREE.Texture) {
   extendShader(material, 'glass_face_bend', shader => {
     shader.uniforms.bendMap = { value: bend }
     shader.uniforms.bendScale = { value: 1 / GLASS.face.bendTile }
-    shader.uniforms.wedgeStrength = { value: GLASS.face.wedge }
+    shader.uniforms.wedgeStrength = flight.wedge
+    shader.uniforms.glassInFlight = flight.amount
     patchVertex(shader, true)
+    // in flight the grime gives way to one clear finish: magnified on a piece close to the
+    // camera, it reads as clouds in the glass
+    shader.fragmentShader = replaceOnce(
+      shader.fragmentShader,
+      '#include <roughnessmap_fragment>',
+      `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, ${GLASS_FLIGHT.faceRoughness.toFixed(3)}, glassInFlight);`,
+      'face roughness',
+    )
     shader.fragmentShader =
       `uniform sampler2D bendMap;
       uniform float bendScale;
       uniform float wedgeStrength;
+      uniform float glassInFlight;
       varying vec2 vPaneUv;
       varying vec2 vShardWedge;\n` +
       replaceOnce(
@@ -179,9 +224,11 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
     shader.uniforms.hoverLampPosition = hoverLamp.position
     shader.uniforms.hoverLampColor = hoverLamp.color
     shader.uniforms.hoverLampReach = hoverLamp.reach
+    shader.uniforms.glassInFlight = flight.amount
     patchVertex(shader, false)
     shader.fragmentShader =
       `uniform sampler2D breakupMap;
+      uniform float glassInFlight;
       uniform float breakupScale;
       uniform vec3 hoverLampPosition;
       uniform vec3 hoverLampColor;
@@ -208,7 +255,9 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
       vec4 breakup = texture2D(breakupMap, vPaneUv * breakupScale);
-      roughnessFactor *= mix(${(low?.smoothest ?? 0.1).toFixed(3)}, 1.0, breakup.r);`,
+      // in flight a fracture face can turn to show its whole width, where the breakup
+      // would read as crumpled foil: it gives way to one even finish
+      roughnessFactor *= mix(mix(${(low?.smoothest ?? 0.1).toFixed(3)}, 1.0, breakup.r), ${GLASS_FLIGHT.edgeRoughness.toFixed(3)}, glassInFlight);`,
       'edge roughness',
     )
     // g: where the fracture face is deep enough to leak green; lit by the first point light
@@ -217,7 +266,7 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       {
-        float leak = smoothstep(0.6, 0.9, breakup.g);
+        float leak = mix(smoothstep(0.6, 0.9, breakup.g), ${GLASS_FLIGHT.edgeLeak.toFixed(3)}, glassInFlight);
         #if NUM_POINT_LIGHTS > 0
           vec3 toLight = pointLights[0].position + vViewPosition;
           float facing = max(dot(normalize(toLight), normal), 0.0);
@@ -313,11 +362,24 @@ function LowGlass({ onFace, onEdge }: GlassSink) {
     [glass],
   )
 
-  useFrame(({ scene }) => followEnvironment(scene, [glass.face, glass.edge]), -1)
+  useFrame(({ scene }) => {
+    followEnvironment(scene, [glass.face, glass.edge])
+    const f = inFlight(explodeShown.value)
+    flight.amount.value = f
+    glass.face.normalScale.setScalar(GLASS.face.waviness * (1 - f))
+  }, -1)
   return null
 }
 
 let captures = 0
+
+/** The face's bend (drei maps the `distortion` property onto its uniform). */
+function setBend(face: THREE.Material, value: number) {
+  ;(face as THREE.Material & { distortion: number }).distortion = value
+}
+
+/** The high tier face's normal scale; one face material exists at a time. Eased out in flight. */
+const waviness = new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness)
 
 /**
  * Owns everything that costs frame time: the one capture target, the one extra render of
@@ -336,7 +398,6 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
     [],
   )
   useEffect(() => () => Object.values(textures).forEach(t => t.dispose()), [textures])
-  const waviness = useMemo(() => new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness), [])
 
   const [face, setFace] = useState<THREE.Material | null>(null)
   const [edge, setEdge] = useState<THREE.Material | null>(null)
@@ -365,6 +426,11 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
   useFrame(({ gl, scene, camera }) => {
     if (!face || !edge) return
     followEnvironment(scene, [face, edge])
+    const f = inFlight(explodeShown.value)
+    flight.amount.value = f
+    flight.wedge.value = GLASS.face.wedge * (1 - f)
+    setBend(face, GLASS.face.bend * (1 - f))
+    waviness.setScalar(GLASS.face.waviness * (1 - f))
     // the explosion is complete: no glass is drawn, so nothing reads the capture
     if (explodeShown.value >= 1) return
     const toneMapping = gl.toneMapping

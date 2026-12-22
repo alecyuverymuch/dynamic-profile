@@ -50,4 +50,23 @@ describe('hoverPlacement', () => {
       }
     }
   })
+
+  it('is bold enough to read as a border, and stays clear of the neighbouring tiles', () => {
+    // enough pieces, long and thick enough, to close a ring round the tile
+    expect(HOVER.count).toBeGreaterThanOrEqual(18)
+    const tile = 7
+    const radius = tile * HOVER.radius
+    const perimeter = 8 * radius
+    expect((HOVER.count * HOVER.length * tile * 0.82) / perimeter).toBeGreaterThan(0.75)
+    // five tiles on a ring of radius 15 (layout.ts RING): neighbouring tile edges are
+    // 2 * 15 * sin(36 deg) - tile / 2 from the centre
+    const neighbourEdge = 2 * 15 * Math.sin(Math.PI / 5) - tile / 2
+    const reach = tile * HOVER.maxDisplacement * HOVER.follow
+    for (const offset of [[0, 0], [reach, 0], [reach * 0.7, -reach * 0.7]] as [number, number][]) {
+      for (const piece of hoverPlacement(HOVER.count, [0, 0], radius, offset, 4)) {
+        const far = Math.hypot(piece.position[0], piece.position[1]) + (tile * HOVER.length * piece.scale) / 2
+        expect(far).toBeLessThan(neighbourEdge - tile * 0.2)
+      }
+    }
+  })
 })
