@@ -215,6 +215,10 @@ body {
 .sections {
   position: relative;
   z-index: 3;
+  /* room below the last, short section, so that it too can be scrolled to the top */
+  padding-bottom: max(32px, calc(100vh - 240px));
+  color: #e6eeeb;
+  font: 400 17px / 1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 /*
@@ -236,18 +240,13 @@ body {
   opacity: 1;
 }
 
-/* TODO(Task 8): placeholder sections, to be replaced with the real ones. */
-.section-stub {
-  box-sizing: border-box;
-  min-height: 100vh;
-  padding: 12vh clamp(16px, 6vw, 96px);
-  color: #eef4f2;
-  font: 500 17px / 1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
-
-.section-stub h2 {
-  margin: 0;
-  font-size: clamp(28px, 5vmin, 44px);
+/*
+ * A panel that cannot be seen cannot be pointed at or clicked. It stays in the tab order
+ * and in find-in-page: both scroll to it, which shows it.
+ */
+:root:not([data-panels-shown]) [data-reveal='scroll'] .section-panel,
+[data-reveal='observe'] .section-panel:not(.is-in-view) {
+  pointer-events: none;
 }
 
 /*
@@ -262,6 +261,199 @@ body {
   outline: 1px solid rgba(200, 230, 220, 0.55);
   outline-offset: 6px;
   border-radius: 2px;
+}
+
+/*
+ * The surface resume text is read on: a dark, nearly opaque slab, a hard pale edge like
+ * the cracks (brighter along the top, where the strip light catches it) and the top right
+ * corner broken off. No blur, no glow.
+ */
+.glass-panel {
+  --corner: 28px;
+  --edge: rgba(200, 230, 220, 0.42);
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid var(--edge);
+  border-top-color: rgba(226, 248, 240, 0.85);
+  background: rgba(7, 11, 11, 0.94);
+  clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%);
+}
+
+/* the edge along the broken corner, which the border does not follow */
+.glass-panel::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--corner);
+  height: var(--corner);
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1.5px),
+    rgba(226, 248, 240, 0.85) calc(50% - 1.5px) 50%,
+    transparent 50%
+  );
+  pointer-events: none;
+}
+
+.institution {
+  --pad: clamp(18px, 4vw, 44px);
+  /* the box the hero's tile docks into: the size of a tile in the static row */
+  --dock: clamp(48px, 11vmin, 76px);
+  width: min(960px, 100% - 24px);
+  margin: 0 auto clamp(40px, 10vh, 112px);
+  padding: var(--pad);
+  scroll-margin-top: 12px;
+}
+
+.institution__dock {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  width: var(--dock);
+  height: var(--dock);
+}
+
+.institution__header {
+  min-height: var(--dock);
+  padding-left: calc(var(--dock) + clamp(14px, 2vw, 24px));
+}
+
+.institution h2 {
+  margin: 0;
+  font: 900 clamp(24px, 4.6vmin, 40px) / 1.15 'Archivo Black', system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+.institution__role {
+  margin: 8px 0 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.institution__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin: 4px 0 0;
+  color: #bccbc6;
+  font-size: 15px;
+}
+
+.bullets {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.bullets li + li {
+  margin-top: 8px;
+}
+
+.bullets li::marker {
+  color: #8fb3a6;
+}
+
+.institution__bullets {
+  max-width: 76ch;
+  margin-top: 24px;
+}
+
+/*
+ * The engagements: one size and weight for all. An opened one grows downward in its own
+ * column.
+ */
+.engagements {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+/*
+ * One engagement: a piece of glass cut to its own outline (--cut, from shardCut.ts). The
+ * button's own background is the edge; the dark face lies just inside it.
+ */
+.engagement__shard {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 7.25rem;
+  padding: 14px 48px 14px 22px;
+  border: 0;
+  background: rgba(200, 230, 220, 0.6);
+  clip-path: var(--cut);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.engagement__shard::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  background:
+    linear-gradient(118deg, transparent 0 58%, rgba(200, 230, 220, 0.06) 58% 70%, transparent 70%),
+    #0c1313;
+  clip-path: var(--cut);
+}
+
+/* the mark at the right: a plus, a minus once open */
+.engagement__shard::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 12px;
+  height: 12px;
+  translate: 0 -50%;
+  background:
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+
+.engagement__shard[aria-expanded='true']::after {
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat;
+}
+
+.engagement__shard:hover,
+.engagement__shard[aria-expanded='true'] {
+  background: #e2f8f0;
+}
+
+/* an outline would be cut away with the corners: the edge itself thickens instead */
+.engagement__shard:focus-visible {
+  outline: none;
+  background: #fff;
+}
+
+.engagement__shard:focus-visible::before {
+  inset: 3px;
+}
+
+.engagement__title {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.engagement__domain {
+  color: #bccbc6;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* no box styles here: collapsed, the element keeps its box and must take up no room */
+.engagement__detail .bullets {
+  padding: 12px 8px 12px 24px;
+  font-size: 16px;
 }
 
 .sr-only {

@@ -34,12 +34,16 @@ test('each tile is labelled and asks for its section', async ({ page }) => {
     await expect(tile).toHaveAttribute('aria-label', `Go to ${name}`)
     await tile.click()
     expect(await page.evaluate(() => window.__lastScroll)).toBe(id)
-    // the section (a TODO(Task 8) stub for now) is brought to the top of the viewport
+    // the real section's heading is brought to the top of the viewport, and can be read
+    const section = page.locator(`#section-${id}`)
+    const heading = section.locator('h2')
+    await expect(heading).toHaveText(name)
     await expect
-      .poll(() => page.evaluate(id => document.getElementById(`section-${id}`)!.getBoundingClientRect().top, id), {
-        timeout: 15_000,
-      })
-      .toBeLessThan(80)
+      .poll(() => heading.evaluate(el => el.getBoundingClientRect().top), { timeout: 15_000 })
+      .toBeLessThan(150)
+    expect(await heading.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0)
+    await expect.poll(() => section.evaluate(el => Math.abs(el.getBoundingClientRect().top)), { timeout: 15_000 }).toBeLessThan(80)
+    await expect.poll(() => section.evaluate(el => getComputedStyle(el).opacity), { timeout: 15_000 }).toBe('1')
     // back to the hero, where the tiles are live again, for the next one
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await expect(page.locator('.hero-stage')).not.toHaveAttribute('inert', '')

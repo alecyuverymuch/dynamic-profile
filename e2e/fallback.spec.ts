@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { institutions } from '../src/content/resume'
 import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from '../src/sections/fallbackStill'
 import { openHero } from './helpers'
 
@@ -80,6 +81,17 @@ test('WebGL context lost: falls back to the still image', async ({ page }) => {
     gl.getExtension('WEBGL_lose_context')!.loseContext()
   })
   await expectStillImage(page)
+})
+
+test('?tier=none: the resume is all there as text, and can be read', async ({ page }) => {
+  await page.goto(SITE + '?tier=none')
+  await expectStillImage(page)
+  const body = page.locator('body')
+  for (const institution of institutions) await expect(body).toContainText(institution.bullets[0])
+  // an engagement's detail too, though it is closed
+  await expect(body).toContainText(institutions[0].engagements![0].bullets[0])
+  const first = page.locator('.section-panel').first()
+  expect(await first.evaluate(el => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents])).toEqual(['1', 'auto'])
 })
 
 test('low tier loads the small model only', async ({ page }) => {

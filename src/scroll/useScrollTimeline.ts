@@ -9,7 +9,9 @@ gsap.registerPlugin(ScrollTrigger)
  * How the section panels (`.section-panel`) become visible. Put it on an ancestor of the
  * panels as `data-reveal`; index.css does the rest.
  * - `scroll`: the glass flies apart as the hero scrolls. A panel's opacity follows the
- *   `--explode` custom property on `<html>`: 0 until 0.7, 1 from 0.9.
+ *   `--explode` custom property on `<html>`: 0 until 0.7, 1 from 0.9. While it is 0 the
+ *   panels take no pointer input, which CSS cannot read off the property: this hook sets
+ *   `data-panels-shown` on `<html>` once it is past 0.7.
  * - `observe`: reduced motion. A panel fades in over 200 ms when it enters the viewport
  *   (this hook gives it the class `is-in-view`).
  * - `static`: no canvas. Panels are simply visible.
@@ -23,6 +25,11 @@ export function revealMode(tier: Tier, reducedMotion: boolean): RevealMode {
 
 /** The class `useScrollTimeline` adds to a `.section-panel` once it has entered the viewport. */
 export const IN_VIEW_CLASS = 'is-in-view'
+
+/** Explosion progress above which a panel is no longer fully transparent: see index.css. */
+export const PANELS_FROM = 0.7
+/** The attribute on `<html>` that says so, in `scroll` mode. */
+const PANELS_SHOWN = 'data-panels-shown'
 
 /** How far the hero has been scrolled out through the top of the viewport, 0..1. */
 function heroProgress(hero: Element): number {
@@ -122,7 +129,10 @@ export function useScrollTimeline(): void {
     }
 
     const root = document.documentElement
-    const mirror = (explode: number) => root.style.setProperty('--explode', explode.toFixed(4))
+    const mirror = (explode: number) => {
+      root.style.setProperty('--explode', explode.toFixed(4))
+      root.toggleAttribute(PANELS_SHOWN, explode > PANELS_FROM)
+    }
     const unsubscribe = useStore.subscribe((state, before) => {
       if (state.explode !== before.explode) mirror(state.explode)
     })
@@ -140,6 +150,7 @@ export function useScrollTimeline(): void {
       trigger.kill()
       unsubscribe()
       root.style.removeProperty('--explode')
+      root.removeAttribute(PANELS_SHOWN)
       setExplode(0)
     }
   }, [mode])
