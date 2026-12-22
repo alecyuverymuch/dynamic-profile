@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { AdaptiveRatio } from './AdaptiveRatio'
@@ -7,7 +7,7 @@ import { Backing } from './Backing'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
 import { GlassCapture } from './glassMaterial'
-import { CAMERA, worldSize } from './layout'
+import { CAMERA, heroLayout, IDLE_TILT, namePlacement, TILT } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
 import { RATIO_RANGE } from './pixelRatio'
@@ -49,8 +49,10 @@ function Pane() {
   const tilt = useRef<THREE.Group>(null)
   const pointer = useRef({ x: 0, y: 0 })
   const settled = useRef(0)
-  const size = useThree(s => s.size)
-  const world = worldSize(size)
+  const { width, height } = useThree(s => s.size)
+  // recomputed whenever the canvas is resized
+  const layout = useMemo(() => heroLayout({ width, height }), [width, height])
+  const name = useMemo(() => namePlacement(layout), [layout])
 
   useFrame(({ clock }, delta) => {
     const { pointer: target, reducedMotion } = useStore.getState()
@@ -61,8 +63,8 @@ function Pane() {
     const idle = STILL || reducedMotion ? 0 : 1
     const t = clock.elapsedTime
     tilt.current?.rotation.set(
-      pointer.current.y * 0.16 + Math.cos(t * 0.2) * 0.02 * idle,
-      pointer.current.x * 0.22 + Math.sin(t * 0.25) * 0.03 * idle,
+      pointer.current.y * TILT.x + Math.cos(t * 0.2) * IDLE_TILT.x * idle,
+      pointer.current.x * TILT.y + Math.sin(t * 0.25) * IDLE_TILT.y * idle,
       0,
     )
   }, -2)
@@ -76,9 +78,10 @@ function Pane() {
   return (
     <>
       <Lighting pointer={pointer} />
-      <group ref={tilt} position={[Math.min(world.width * 0.5 * 0.3, 24), 5, 0]}>
+      {/* The pane turns about the impact point, so the icon ring around it holds still. */}
+      <group ref={tilt} position={[layout.impact[0], layout.impact[1], 0]}>
         <Backing />
-        <NameType />
+        <NameType position={name.position} scale={name.scale} />
         <ShardsGuard>
           <Suspense fallback={null}>
             <RestShards />

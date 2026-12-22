@@ -50,19 +50,122 @@ body {
   min-height: 100vh;
 }
 
-/* The no-WebGL stand-in: a still of the same scene, filling the hero. */
-.hero__fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/*
+ * The no-WebGL stand-in: a still of the same scene, with the summary line and the row of
+ * tiles in a strip beneath it. Together they fill the first screen.
+ */
+.hero[data-tier='none'] {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
 
-/* Task 5 fills this: the static row of icon tiles shown beneath the still image. */
+.hero__fallback {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  /* cropped on a tall screen: keep the name, which is left of centre in the still */
+  object-position: 42% 50%;
+}
+
 .hero__tiles {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 20px clamp(16px, 4vw, 56px) 24px;
+  background: var(--ground);
+  border-top: 1px solid rgba(200, 230, 220, 0.28);
+}
+
+.hero__summary {
+  margin: 0;
+  max-width: 44ch;
+  font: 500 clamp(14px, 1.9vmin, 19px) / 1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  color: #dfe7e4;
+}
+
+/* On the glass: under the name, at the pixel position the layout gives. */
+.hero__summary--placed {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* Covers exactly the canvas's box; holds the icon ring. */
+.hero-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hero-stage--in-hero {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+}
+
+.icon-ring--row {
+  --tile: clamp(48px, 11vmin, 76px);
+  display: flex;
+  gap: clamp(8px, 2vmin, 16px);
+}
+
+/*
+ * One institution: a small square slab of dark glass lying on the pane. Flat fill, a
+ * hard pale edge like the cracks, and one hard-edged band where it catches the strip
+ * light. No blur, no glow.
+ */
+.icon-tile {
+  box-sizing: border-box;
+  width: var(--tile);
+  height: var(--tile);
+  padding: 0;
+  border: 2px solid rgba(200, 230, 220, 0.9);
+  border-radius: calc(var(--tile) * 0.1);
+  background:
+    linear-gradient(118deg, transparent 0 31%, rgba(200, 230, 220, 0.07) 31% 43%, transparent 43% 49%, rgba(200, 230, 220, 0.04) 49% 52%, transparent 52%),
+    rgba(6, 10, 10, 0.78);
+  /* the slab's thickness: a dark inner line, and its own hard shadow on the pane */
+  box-shadow:
+    inset 0 0 0 1px rgba(3, 4, 4, 0.85),
+    calc(var(--tile) * 0.03) calc(var(--tile) * 0.045) 0 rgba(0, 0, 0, 0.5);
+  color: #eef4f2;
+  cursor: pointer;
+  pointer-events: auto;
+  flex: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icon-ring:not(.icon-ring--row) .icon-tile {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.icon-tile:hover {
+  border-color: #fff;
+}
+
+.icon-tile:focus-visible {
+  outline: 2px solid #eef4f2;
+  outline-offset: 3px;
+}
+
+.icon-tile__logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
 }
 
 .sr-only {

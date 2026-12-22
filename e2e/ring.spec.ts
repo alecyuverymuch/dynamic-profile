@@ -1,0 +1,140 @@
+import { expect, test, type Page } from '@playwright/test'
+import { institutions } from '../src/content/resume'
+import { heroPixels } from '../src/scene/layout'
+import { openHero } from './helpers'
+
+test.setTimeout(180_000)
+
+type Box = { left: number; top: number; right: number; bottom: number }
+
+const hit = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+async function boxes(page: Page) {
+  return page.evaluate(() => {
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+    }
+    return {
+      tiles: [...document.querySelectorAll('[data-icon]')].map(box),
+      summary: box(document.querySelector('[data-hero-summary]')!),
+      name: window.__nameBox!,
+      view: { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+    }
+  })
+}
+
+test('each tile is labelled and asks for its section', async ({ page }) => {
+  await openHero(page, '?still=1')
+  const tiles = page.locator('[data-icon]')
+  await expect(tiles).toHaveCount(5)
+  expect(await tiles.evaluateAll(els => els.map(el => el.getAttribute('data-icon')))).toEqual(institutions.map(i => i.id))
+  for (const { id, name } of institutions) {
+    const tile = page.locator(`[data-icon=${id}]`)
+    await expect(tile).toHaveAttribute('aria-label', `Go to ${name}`)
+    await tile.click()
+    // TODO(Task 8): the sections do not exist yet. Replace with: `#section-<id>` top is
+    // within 80 px of the viewport top within 2 s.
+    expect(await page.evaluate(() => window.__lastScroll)).toBe(id)
+  }
+})
+
+test('keyboard: the first tab stop is Accenture, focus marks it hovered, Enter activates it', async ({ page }) => {
+  await openHero(page, '?still=1')
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press('Tab')
+    if (await page.evaluate(() => document.activeElement?.getAttribute('data-icon') === 'accenture')) break
+  }
+  await expect(page.locator('[data-icon=accenture]')).toBeFocused()
+  expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe('accenture')
+  await page.keyboard.press('Enter')
+  // TODO(Task 8): replace with: document.activeElement is the Accenture section's h2.
+  expect(await page.evaluate(() => window.__lastScroll)).toBe('accenture')
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe('troutwood')
+  await page.locator('[data-icon=troutwood]').blur()
+  expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe(null)
+})
+
+test('resize: tiles, name and summary stay in view and apart', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'resizes the window; one project is enough')
+  await openHero(page, '?still=1')
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+    [320, 568],
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(async () => (await boxes(page)).view).toEqual({ width, height })
+    const view = { width, height }
+    const inside = (b: Box) => b.left >= 0 && b.top >= 0 && b.right <= view.width && b.bottom <= view.height
+    // the layout follows the resize a frame or two later, slower under the software renderer
+    const expected = heroPixels(view).impact
+    await expect
+      .poll(() => page.evaluate(() => Math.round(window.__impact!.x) + ',' + Math.round(window.__impact!.y)), {
+        timeout: 15_000,
+      })
+      .toBe(Math.round(expected.x) + ',' + Math.round(expected.y))
+    const { tiles, name, summary } = await boxes(page)
+    expect(tiles).toHaveLength(5)
+    expect(inside(name), `name inside ${width}x${height}`).toBe(true)
+    expect(inside(summary), `summary inside ${width}x${height}`).toBe(true)
+    expect(hit(summary, name), `summary clear of the name at ${width}x${height}`).toBe(false)
+    tiles.forEach((tile, i) => {
+      expect(inside(tile), `tile ${i} inside ${width}x${height}`).toBe(true)
+      expect(hit(tile, name), `tile ${i} clear of the name at ${width}x${height}`).toBe(false)
+      expect(hit(tile, summary), `tile ${i} clear of the summary at ${width}x${height}`).toBe(false)
+      expect(tile.right - tile.left).toBeCloseTo(tiles[0].right - tiles[0].left, 3)
+      tiles.slice(i + 1).forEach(other => expect(hit(tile, other)).toBe(false))
+    })
+  }
+})
+
+test('the tiles sit on one even circle around the impact, clockwise from the top', async ({ page }) => {
+  await openHero(page, '?still=1')
+  const { tiles } = await boxes(page)
+  const impact = await page.evaluate(() => window.__impact!)
+  const centres = tiles.map(t => [(t.left + t.right) / 2 - impact.x, (t.top + t.bottom) / 2 - impact.y])
+  const radii = centres.map(([x, y]) => Math.hypot(x, y))
+  radii.forEach(r => expect(Math.abs(r - radii[0])).toBeLessThan(1))
+  // first tile straight above the impact, the second to its right
+  expect(Math.abs(centres[0][0])).toBeLessThan(1)
+  expect(centres[0][1]).toBeLessThan(0)
+  expect(centres[1][0]).toBeGreaterThan(0)
+  const gaps = centres.map((c, i) => Math.hypot(c[0] - centres[(i + 1) % 5][0], c[1] - centres[(i + 1) % 5][1]))
+  gaps.forEach(g => expect(Math.abs(g - gaps[0])).toBeLessThan(1))
+})
+
+test('no WebGL: the tiles are a static row under the still image and still work', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      if (kind === 'webgl2' || kind === 'webgl' || kind === 'experimental-webgl') return null
+      return (real as (...a: unknown[]) => unknown).call(this, kind, ...rest)
+    } as typeof real
+  })
+  await page.goto('http://localhost:5173/')
+  const tiles = page.locator('[data-hero-tiles] [data-icon]')
+  await expect(tiles).toHaveCount(5)
+  const rects = await tiles.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON() as DOMRect))
+  const view = page.viewportSize()!
+  rects.forEach(r => {
+    expect(r.top).toBeCloseTo(rects[0].top, 3)
+    expect(r.left).toBeGreaterThanOrEqual(0)
+    expect(r.right).toBeLessThanOrEqual(view.width)
+    expect(r.bottom).toBeLessThanOrEqual(view.height)
+  })
+  for (let i = 1; i < rects.length; i++) expect(rects[i].left).toBeGreaterThanOrEqual(rects[i - 1].right)
+  await tiles.nth(3).click()
+  expect(await page.evaluate(() => window.__lastScroll)).toBe('cmu')
+  await expect(page.locator('[data-hero-summary]')).toBeVisible()
+})
+
+test('nothing in the page mentions GitHub', async ({ page }) => {
+  await openHero(page, '?still=1')
+  expect(await page.content()).not.toMatch(/github/i)
+})

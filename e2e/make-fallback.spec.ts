@@ -15,7 +15,8 @@ test('write public/hero-fallback.jpg', async ({ page }) => {
     path: 'public/hero-fallback.jpg',
     type: 'jpeg',
     quality: 82,
-    // the canvas alone: the page lays the same vignette over the image as over the canvas
-    style: '.vignette { display: none }',
+    // the canvas alone: the page lays the same vignette over the image as over the canvas,
+    // and shows the summary line and the icon tiles as HTML beneath the image
+    style: '.vignette, .hero-stage, .hero__summary { display: none }',
   })
 })

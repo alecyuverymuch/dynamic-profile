@@ -1,0 +1,100 @@
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { summary } from '../content/resume'
+import { IconRing } from '../scene/IconRing'
+import { heroPixels, type HeroPixels } from '../scene/layout'
+import { useStore } from '../state/store'
+
+declare global {
+  interface Window {
+    /** DEV only: the name's ink box at rest, in CSS pixels. */
+    __nameBox?: HeroPixels['name']
+    /** DEV only: the impact point, in CSS pixels. */
+    __impact?: HeroPixels['impact']
+  }
+}
+
+const FALLBACK_IMAGE = `${import.meta.env.BASE_URL}hero-fallback.jpg`
+
+type Size = { width: number; height: number }
+
+/** The size of an element's box, kept current as it is resized. Null until measured. */
+function useElementSize(): [(el: HTMLElement | null) => void, Size | null] {
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  const [size, setSize] = useState<Size | null>(null)
+  useLayoutEffect(() => {
+    if (!el) return
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect()
+      setSize(old => (old && old.width === width && old.height === height ? old : { width, height }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [el])
+  return [setEl, el ? size : null]
+}
+
+/**
+ * Where the summary line goes: under the name, starting at its left edge, and below
+ * anything the name can cover when the pane tilts.
+ */
+function summaryStyle(at: HeroPixels, stage: Size) {
+  const fontSize = Math.min(19, Math.max(14, at.tileSize * 0.215))
+  const left = Math.max(16, at.name.left)
+  const room = stage.width - left - 16
+  // Under the ring the line wraps within the name's width. Beside it, the layout leaves
+  // room for one line only, so the line may run on past the name, below the ring.
+  const beside = at.name.right < at.impact.x - at.ringRadius
+  const width = beside ? Math.max(at.name.right - left, fontSize * 40) : Math.max(at.name.right - left, 280)
+  return { left, top: at.nameReach.bottom + 8, width: Math.min(room, width), fontSize }
+}
+
+/**
+ * The first screen: the name (drawn by the glass scene, or part of the still image), the
+ * summary line under it and the five institution tiles. On the `high` and `low` tiers the
+ * tiles ring the impact point, in a layer that covers exactly the canvas's box; on the
+ * `none` tier they are a static row under the still image.
+ */
+export function Hero() {
+  const tier = useStore(s => s.tier)
+  const reducedMotion = useStore(s => s.reducedMotion)
+  const [stageRef, stage] = useElementSize()
+  const at = useMemo(() => stage && heroPixels(stage), [stage])
+  const live = tier !== 'none'
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    window.__nameBox = live ? at?.name : undefined
+    window.__impact = live ? at?.impact : undefined
+  }, [at, live])
+
+  return (
+    <section id="hero" className="hero" data-tier={tier}>
+      {!live && (
+        <img className="hero__fallback" data-hero-fallback src={FALLBACK_IMAGE} alt="" width={1920} height={1080} />
+      )}
+      <h1 className="sr-only">Alec Yu</h1>
+      {live ? (
+        <>
+          {at && stage && (
+            <p className="hero__summary hero__summary--placed" data-hero-summary style={summaryStyle(at, stage)}>
+              {summary}
+            </p>
+          )}
+          {/* Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion. */}
+          <div ref={stageRef} className={reducedMotion ? 'hero-stage hero-stage--in-hero' : 'hero-stage'}>
+            {at && <IconRing at={at} />}
+          </div>
+        </>
+      ) : (
+        <div className="hero__tiles" data-hero-tiles>
+          <p className="hero__summary" data-hero-summary>
+            {summary}
+          </p>
+          <IconRing />
+        </div>
+      )}
+    </section>
+  )
+}

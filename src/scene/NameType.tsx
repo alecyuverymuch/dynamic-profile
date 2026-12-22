@@ -13,16 +13,20 @@ function drawName(): THREE.CanvasTexture {
   g.font = NAME_FONT
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText('ALEC', 1024, 290)
-  g.fillText('YU', 1024, 760)
+  // placed so the ink is centred on the canvas: layout.ts NAME_INK is this ink's size
+  g.fillText('ALEC', 1034, 297)
+  g.fillText('YU', 1034, 767)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
   return texture
 }
 
-/** The owner's name in huge type, lying on the mirror so the shards bend and offset it. */
-export function NameType() {
+/**
+ * The owner's name in huge type, lying on the mirror so the shards bend and offset it.
+ * `position` and `scale` come from `namePlacement(heroLayout(size))`.
+ */
+export function NameType({ position, scale }: { position: [number, number, number]; scale: number }) {
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null)
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export function NameType() {
 
   if (!texture) return null
   return (
-    <mesh name="name-type" position={[-34, -9, -2.4]}>
+    <mesh name="name-type" position={position} scale={scale}>
       <planeGeometry args={[96, 48]} />
       <meshBasicMaterial map={texture} alphaTest={0.5} color="#b9c2c0" />
     </mesh>
