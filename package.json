@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc -b",
-    "fracture": "echo 'fracture: added in Task 2'"
+    "fracture": "/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --preview && /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/fracture/fracture.py -- --low"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
