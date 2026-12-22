@@ -14,7 +14,7 @@ export const shardsUrl = (tier: Tier): string => (tier === 'high' ? SHARDS_URL :
 
 export type ShardRest = { name: string; position: [number, number, number]; rotation: [number, number, number] }
 
-type ShardPart = { geometry: THREE.BufferGeometry; kind: 'face' | 'edge' }
+export type ShardPart = { geometry: THREE.BufferGeometry; kind: 'face' | 'edge' }
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true
 
@@ -62,8 +62,11 @@ export function useShardRest(url: string): ShardRest[] {
   )
 }
 
-/** Geometry of each shard, split into the flat faces and the fracture edges. */
-function useShardParts(url: string): Map<string, ShardPart[]> {
+/**
+ * Geometry of each shard, split into the flat faces and the fracture edges. The geometries
+ * are the loaded model's own, shared by everything that draws them.
+ */
+export function useShardParts(url: string): Map<string, ShardPart[]> {
   const nodes = useShardNodes(url)
   return useMemo(() => {
     const parts = new Map<string, ShardPart[]>()

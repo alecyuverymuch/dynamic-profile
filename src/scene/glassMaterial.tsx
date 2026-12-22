@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode }
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { GlassContext } from './glassContext'
+import { hoverLamp } from './hoverLamp'
 import { drawBend, drawEdgeBreakup, drawGrime, drawWaves } from './glassTextures'
 
 /**
@@ -174,11 +175,32 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
     if (low) patchCurve(shader, low.curve)
     shader.uniforms.breakupMap = { value: breakup }
     shader.uniforms.breakupScale = { value: 1 / GLASS.edge.breakupTile }
+    shader.uniforms.hoverLampPosition = hoverLamp.position
+    shader.uniforms.hoverLampColor = hoverLamp.color
+    shader.uniforms.hoverLampReach = hoverLamp.reach
     patchVertex(shader, false)
     shader.fragmentShader =
       `uniform sampler2D breakupMap;
       uniform float breakupScale;
+      uniform vec3 hoverLampPosition;
+      uniform vec3 hoverLampColor;
+      uniform float hoverLampReach;
       varying vec2 vPaneUv;\n` + shader.fragmentShader
+    // the hover border's lamp: lit like any point light, and no work at all while it is off
+    shader.fragmentShader = replaceOnce(
+      shader.fragmentShader,
+      '#include <lights_fragment_begin>',
+      `#include <lights_fragment_begin>
+      #if NUM_POINT_LIGHTS > 0
+        if (hoverLampReach > 0.0) {
+          PointLight hoverLamp = PointLight(hoverLampPosition, hoverLampColor, hoverLampReach, 2.0);
+          IncidentLight hoverLight;
+          getPointLightInfo(hoverLamp, geometryPosition, hoverLight);
+          RE_Direct(hoverLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+        }
+      #endif`,
+      'edge hover lamp',
+    )
     // r: 0 on glassy-smooth stretches, 1 on rough, hackly ones
     shader.fragmentShader = replaceOnce(
       shader.fragmentShader,

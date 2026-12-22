@@ -7,6 +7,7 @@ import { Backing } from './Backing'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
 import { GlassCapture } from './glassMaterial'
+import { HoverShards } from './HoverShards'
 import { CAMERA, heroLayout, IDLE_TILT, namePlacement, TILT } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
@@ -79,16 +80,20 @@ function Pane() {
     <>
       <Lighting pointer={pointer} />
       {/* The pane turns about the impact point, so the icon ring around it holds still. */}
-      <group ref={tilt} position={[layout.impact[0], layout.impact[1], 0]}>
-        <Backing />
-        <NameType position={name.position} scale={name.scale} />
-        <ShardsGuard>
+      <ShardsGuard>
+        <group ref={tilt} position={[layout.impact[0], layout.impact[1], 0]}>
+          <Backing />
+          <NameType position={name.position} scale={name.scale} />
           <Suspense fallback={null}>
             <RestShards />
           </Suspense>
-        </ShardsGuard>
-        <Dust />
-      </group>
+          <Dust />
+        </group>
+        {/* Outside the tilting group: the tiles are fixed on screen, and so is their border. */}
+        <Suspense fallback={null}>
+          <HoverShards />
+        </Suspense>
+      </ShardsGuard>
     </>
   )
 }
