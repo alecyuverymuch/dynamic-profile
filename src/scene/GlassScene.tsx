@@ -5,6 +5,7 @@ import { useStore } from '../state/store'
 import { Backing } from './Backing'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
+import { GlassCapture } from './glassMaterial'
 import { CAMERA, worldSize } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
@@ -97,7 +98,9 @@ export function GlassScene() {
         }}
       >
         <color attach="background" args={['#030404']} />
-        <Pane />
+        <GlassCapture>
+          <Pane />
+        </GlassCapture>
         <Effects still={STILL} />
       </Canvas>
     </div>

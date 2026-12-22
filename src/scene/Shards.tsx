@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { useStore } from '../state/store'
 import { useGlassMaterials } from './glassMaterial'
+import { seededRandom } from './random'
 
 export const SHARDS_URL = `${import.meta.env.BASE_URL}models/shards.glb`
 
@@ -38,8 +39,18 @@ function useShardParts(url: string): Map<string, ShardPart[]> {
   const nodes = useShardNodes(url)
   return useMemo(() => {
     const parts = new Map<string, ShardPart[]>()
+    const random = seededRandom(977)
     for (const node of nodes) {
       const meshes = isMesh(node) ? [node] : node.children.filter(isMesh)
+      // One slope per shard, in -1..1: each piece is a slightly different wedge, so what is
+      // seen through it jumps at the cracks. Scaled by GLASS.face.wedge in the face shader.
+      const wedge = [random() * 2 - 1, random() * 2 - 1]
+      for (const m of meshes) {
+        if (m.geometry.hasAttribute('shardWedge')) continue
+        const values = new Float32Array(m.geometry.getAttribute('position').count * 2)
+        for (let i = 0; i < values.length; i += 2) values.set(wedge, i)
+        m.geometry.setAttribute('shardWedge', new THREE.BufferAttribute(values, 2))
+      }
       parts.set(
         node.name,
         meshes.map(m => ({
@@ -55,12 +66,11 @@ function useShardParts(url: string): Map<string, ShardPart[]> {
 /** Every shard at its rest transform, all sharing one face and one edge material. */
 export function Shards({ rest }: { rest: ShardRest[] }) {
   const tier = useStore(s => s.tier)
-  const { face, edge, source } = useGlassMaterials(tier)
+  const { face, edge } = useGlassMaterials(tier)
   const parts = useShardParts(SHARDS_URL)
 
   return (
     <group name="shards">
-      {source}
       {face &&
         edge &&
         rest.map(shard => (

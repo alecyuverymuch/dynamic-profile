@@ -3,6 +3,9 @@ import { openHero } from './helpers'
 
 test.setTimeout(180_000)
 
+/** Time for the pointer lerp to settle under the software renderer's low frame rate. */
+const SETTLE_MS = 2500
+
 test('hero renders high tier and is stable when still', async ({ page }) => {
   await openHero(page, '?still=1')
   expect(await page.evaluate(() => window.__store.getState().tier)).toBe('high')
@@ -11,14 +14,22 @@ test('hero renders high tier and is stable when still', async ({ page }) => {
   expect(Buffer.compare(a, b)).toBe(0)
 })
 
+test('rest pose (pointer centred)', async ({ page }) => {
+  await openHero(page, '?still=1')
+  await page.mouse.move(720, 450)
+  await page.waitForTimeout(SETTLE_MS)
+  await page.screenshot({ path: 'e2e/shots/t3r1-rest.png' })
+  await page.screenshot({ path: 'e2e/shots/t3r1-name-crop.png', clip: { x: 80, y: 200, width: 900, height: 560 } })
+})
+
 test('pointer tilts the pane (reflections slide)', async ({ page }) => {
   await openHero(page, '?still=1')
   await page.mouse.move(100, 450)
-  await page.waitForTimeout(600)
-  const l = await page.screenshot({ path: 'e2e/shots/t3-left.png' })
+  await page.waitForTimeout(SETTLE_MS)
+  const l = await page.screenshot({ path: 'e2e/shots/t3r1-left.png' })
   await page.mouse.move(1340, 450)
-  await page.waitForTimeout(600)
-  const r = await page.screenshot({ path: 'e2e/shots/t3-right.png' })
+  await page.waitForTimeout(SETTLE_MS)
+  const r = await page.screenshot({ path: 'e2e/shots/t3r1-right.png' })
   expect(Buffer.compare(l, r)).not.toBe(0)
 })
 

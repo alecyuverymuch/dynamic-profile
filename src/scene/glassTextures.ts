@@ -46,19 +46,21 @@ export function drawGrime(): THREE.CanvasTexture {
   return texture
 }
 
-/**
- * A tileable normal map of long, shallow waves: the slight unevenness of a real pane.
- * It bends what is seen through the glass and what it reflects, at the cost of one
- * texture read (the material's own noise-based distortion is far too slow full-screen).
- */
-export function drawWaves(): THREE.DataTexture {
-  const n = 256
-  const random = seededRandom(431)
-  const waves = Array.from({ length: 7 }, () => {
-    const kx = Math.round((random() - 0.5) * 6)
-    const ky = Math.round((random() - 0.5) * 6)
-    return { kx: kx === 0 && ky === 0 ? 1 : kx, ky, phase: random() * Math.PI * 2, amplitude: 0.4 + random() * 0.6 }
-  })
+/** Slopes of a tileable height field made of a few sine waves, scaled so the steepest is 1. */
+function waveSlopes(n: number, seed: number, bands: { count: number; maxK: number; minK?: number; weight: number }[]) {
+  const random = seededRandom(seed)
+  const waves = bands.flatMap(band =>
+    Array.from({ length: band.count }, () => {
+      let kx = 0
+      let ky = 0
+      while (Math.hypot(kx, ky) < (band.minK ?? 1) || Math.hypot(kx, ky) > band.maxK) {
+        kx = Math.round((random() - 0.5) * 2 * band.maxK)
+        ky = Math.round((random() - 0.5) * 2 * band.maxK)
+      }
+      // equal slope per wave within a band, whatever its frequency
+      return { kx, ky, phase: random() * Math.PI * 2, amplitude: (band.weight * (0.6 + random() * 0.4)) / Math.hypot(kx, ky) }
+    }),
+  )
   const slopes = new Float32Array(n * n * 2)
   let steepest = 0
   for (let y = 0; y < n; y++) {
@@ -75,22 +77,102 @@ export function drawWaves(): THREE.DataTexture {
       steepest = Math.max(steepest, Math.hypot(dx, dy))
     }
   }
+  for (let i = 0; i < slopes.length; i++) slopes[i] /= steepest
+  return slopes
+}
+
+function tiling(data: Uint8Array, n: number): THREE.DataTexture {
+  const texture = new THREE.DataTexture(data, n, n, THREE.RGBAFormat)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
+}
+
+/**
+ * A tileable normal map of long, shallow waves: the slight unevenness of a real pane's
+ * surface. It wobbles what the glass reflects at the cost of one texture read.
+ */
+export function drawWaves(): THREE.DataTexture {
+  const n = 256
+  const slopes = waveSlopes(n, 431, [{ count: 7, maxK: 3, weight: 1 }])
   const data = new Uint8Array(n * n * 4)
   for (let i = 0; i < n * n; i++) {
-    const dx = slopes[i * 2] / steepest
-    const dy = slopes[i * 2 + 1] / steepest
+    const dx = slopes[i * 2]
+    const dy = slopes[i * 2 + 1]
     const inv = 1 / Math.hypot(dx, dy, 1)
     data[i * 4] = Math.round((-dx * inv * 0.5 + 0.5) * 255)
     data[i * 4 + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255)
     data[i * 4 + 2] = Math.round((inv * 0.5 + 0.5) * 255)
     data[i * 4 + 3] = 255
   }
-  const texture = new THREE.DataTexture(data, n, n, THREE.RGBAFormat)
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.minFilter = THREE.LinearMipmapLinearFilter
-  texture.magFilter = THREE.LinearFilter
-  texture.generateMipmaps = true
+  const texture = tiling(data, n)
   texture.repeat.set(0.02, 0.02)
-  texture.needsUpdate = true
   return texture
+}
+
+/**
+ * Slopes of the pane's uneven thickness, in red and green (0.5 is flat): broad swells
+ * that curve a letter's edge across a shard, plus a finer ripple that makes it wobble.
+ * Read by the face shader to tilt the refracting normal only.
+ */
+export function drawBend(): THREE.DataTexture {
+  const n = 256
+  const slopes = waveSlopes(n, 2917, [
+    { count: 5, maxK: 3, weight: 1 },
+    { count: 6, minK: 4, maxK: 8, weight: 0.6 },
+  ])
+  const data = new Uint8Array(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    data[i * 4] = Math.round((slopes[i * 2] * 0.5 + 0.5) * 255)
+    data[i * 4 + 1] = Math.round((slopes[i * 2 + 1] * 0.5 + 0.5) * 255)
+    data[i * 4 + 2] = 128
+    data[i * 4 + 3] = 255
+  }
+  return tiling(data, n)
+}
+
+/**
+ * Tileable blotches for the fracture faces. Red: how rough that stretch of the break is
+ * (most of a real break is glassy, with hackly patches). Green: an unrelated field the
+ * edge shader thresholds to place the green leak of the thicker faces.
+ */
+export function drawEdgeBreakup(): THREE.DataTexture {
+  const n = 128
+  const random = seededRandom(6113)
+  const field = (count: number, maxK: number) => {
+    const waves = Array.from({ length: count }, () => ({
+      kx: Math.round((random() - 0.5) * 2 * maxK),
+      ky: Math.round((random() - 0.5) * 2 * maxK),
+      phase: random() * Math.PI * 2,
+    }))
+    const out = new Float32Array(n * n)
+    let lo = Infinity
+    let hi = -Infinity
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let v = 0
+        for (const w of waves) v += Math.cos(2 * Math.PI * ((w.kx * x + w.ky * y) / n) + w.phase)
+        out[y * n + x] = v
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
+      }
+    }
+    for (let i = 0; i < out.length; i++) out[i] = (out[i] - lo) / (hi - lo)
+    return out
+  }
+  const rough = field(9, 6)
+  const leak = field(9, 5)
+  const data = new Uint8Array(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    // push roughness toward the ends: long smooth runs, short rough patches
+    const r = Math.min(1, Math.max(0, (rough[i] - 0.52) / 0.2))
+    data[i * 4] = Math.round(r * r * (3 - 2 * r) * 255)
+    data[i * 4 + 1] = Math.round(leak[i] * 255)
+    data[i * 4 + 2] = 0
+    data[i * 4 + 3] = 255
+  }
+  return tiling(data, n)
 }
