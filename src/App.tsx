@@ -5,6 +5,8 @@ import { HERO_EXIT } from './scene/explodeShown'
 import { GlassScene } from './scene/GlassScene'
 import { useQualityTier } from './scene/useQualityTier'
 import { revealMode, useScrollTimeline } from './scroll/useScrollTimeline'
+import { Extras } from './sections/Extras'
+import { Footer } from './sections/Footer'
 import { Hero } from './sections/Hero'
 import { InstitutionSection } from './sections/InstitutionSection'
 import { useStore } from './state/store'
@@ -31,7 +33,9 @@ export default function App() {
         {institutions.map(institution => (
           <InstitutionSection key={institution.id} institution={institution} />
         ))}
+        <Extras />
       </main>
+      <Footer />
     </>
   )
 }

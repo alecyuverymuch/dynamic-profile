@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 
 type Props = HTMLAttributes<HTMLElement> & {
-  as?: 'div' | 'section' | 'article' | 'aside'
+  as?: 'div' | 'section' | 'article' | 'aside' | 'footer'
   children: ReactNode
 }
 

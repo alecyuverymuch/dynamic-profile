@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test'
+import { contact } from '../src/content/resume'
+import { openHero } from './helpers'
+
+test.setTimeout(180_000)
+
+const toBottom = (page: Page) =>
+  page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+
+/** The footer's email and download links are on screen, and nothing lies over them. */
+async function footerWorks(page: Page) {
+  await toBottom(page)
+  const footer = page.locator('footer')
+  for (const link of [footer.getByRole('link', { name: contact.email }), footer.getByRole('link', { name: /download/i })]) {
+    await expect(link).toBeInViewport({ ratio: 1 })
+    await expect(link).toBeVisible()
+    await link.click({ trial: true })
+  }
+  // the extras above it have been revealed, and take the pointer
+  const post = page.locator('#section-writing a').last()
+  await post.scrollIntoViewIfNeeded()
+  await expect.poll(() => page.locator('#section-writing').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+  await post.click({ trial: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+}
+
+for (const tier of ['high', 'low']) {
+  test(`at the bottom of the page the footer and extras can be used, tier ${tier}`, async ({ page }) => {
+    await openHero(page, `?still=1&tier=${tier}`)
+    await footerWorks(page)
+  })
+}
+
+test('at the bottom of the page the footer and extras can be used, with no canvas', async ({ page }) => {
+  await page.goto('http://localhost:5173/?tier=none')
+  await footerWorks(page)
+})
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the footer and extras can be used', async ({ page }) => {
+    await openHero(page)
+    await footerWorks(page)
+  })
+})
+
+test('the PDF is served as a PDF', async ({ request }) => {
+  const res = await request.get('http://localhost:5173' + contact.resumePdf)
+  expect(res.status()).toBe(200)
+  expect(res.headers()['content-type']).toContain('application/pdf')
+})
+
+test('the hero download link is clear of the name, the summary and the tiles, and reachable', async ({ page }, info) => {
+  await openHero(page, '?still=1')
+  const link = page.locator('#hero').getByRole('link', { name: /download/i })
+  // the first tab stop, before the tiles
+  await page.keyboard.press('Tab')
+  await expect(link).toBeFocused()
+  await link.blur()
+  const sizes =
+    info.project.name === 'desktop'
+      ? [
+          [1440, 900],
+          [1920, 1080],
+          [1280, 720],
+          [1024, 768],
+          [390, 844],
+          [320, 568],
+        ]
+      : [[page.viewportSize()!.width, page.viewportSize()!.height]]
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    // the layout follows the resize a frame or two later
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            type Box = { left: number; top: number; right: number; bottom: number }
+            const hit = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+            const a = document.querySelector('#hero .download-button')!.getBoundingClientRect()
+            const others = [
+              window.__nameBox!,
+              document.querySelector('[data-hero-summary]')!.getBoundingClientRect(),
+              ...[...document.querySelectorAll('[data-icon]')].map(el => el.getBoundingClientRect()),
+            ]
+            return {
+              inside: a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight,
+              overlaps: others.filter(b => hit(a, b)).length,
+            }
+          }),
+        { message: `${width}x${height}`, timeout: 15_000 },
+      )
+      .toEqual({ inside: true, overlaps: 0 })
+    await link.click({ trial: true })
+  }
+})

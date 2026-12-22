@@ -50,7 +50,7 @@ test('each tile is labelled and asks for its section', async ({ page }) => {
   }
 })
 
-test('keyboard: the first tab stop is Accenture, focus marks it hovered, Enter activates it', async ({ page }) => {
+test('keyboard: Accenture is the first tile tabbed to, focus marks it hovered, Enter activates it', async ({ page }) => {
   await openHero(page, '?still=1')
   for (let i = 0; i < 10; i++) {
     await page.keyboard.press('Tab')

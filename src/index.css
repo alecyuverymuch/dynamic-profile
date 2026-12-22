@@ -119,13 +119,63 @@ body {
   color: #dfe7e4;
 }
 
+/* The summary line with the download link under it. */
+.hero__intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  /* in the no-canvas strip: above the vignette, which would otherwise dim the text */
+  position: relative;
+  z-index: 2;
+}
+
 /* On the glass: under the name, at the pixel position the layout gives. */
-.hero__summary--placed {
+.hero__intro--placed {
   position: absolute;
   z-index: 2;
+  pointer-events: auto;
+}
+
+.hero__intro--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 20px;
+}
+
+.hero__intro--row .download-button {
+  flex: none;
+}
+
+.hero__intro--placed .hero__summary {
   max-width: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-  pointer-events: auto;
+}
+
+/* A small slab like the icon tiles: flat dark fill and a hard pale edge. */
+.download-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid rgba(200, 230, 220, 0.75);
+  border-radius: 4px;
+  background: rgba(6, 10, 10, 0.88);
+  color: #eef4f2;
+  font: 600 15px / 1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.download-button:hover {
+  border-color: #fff;
+  background: #142020;
+}
+
+.download-button:focus-visible {
+  outline: 2px solid #eef4f2;
+  outline-offset: 3px;
 }
 
 /* Covers exactly the canvas's box; holds the icon ring. */
@@ -275,8 +325,6 @@ body {
 .sections {
   position: relative;
   z-index: 3;
-  /* room below the last, short section, so that it too can be scrolled to the top */
-  padding-bottom: max(32px, calc(100vh - 240px));
   color: #e6eeeb;
   font: 400 17px / 1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -515,6 +563,158 @@ body {
 .engagement__detail .bullets {
   padding: 12px 8px 12px 24px;
   font-size: 16px;
+}
+
+/*
+ * The extras, after the institutions: the same glass, narrower margins, a dimmer edge and
+ * smaller headings.
+ */
+.extra {
+  --edge: rgba(200, 230, 220, 0.28);
+  width: min(960px, 100% - 24px);
+  margin: 0 auto 32px;
+  padding: clamp(18px, 3vw, 32px) clamp(18px, 4vw, 44px);
+}
+
+.extra h2 {
+  margin: 0 0 18px;
+  font: 900 clamp(20px, 3vmin, 26px) / 1.2 'Archivo Black', system-ui, sans-serif;
+}
+
+.skills,
+.skills dd {
+  margin: 0;
+}
+
+.skills__group {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 4px 24px;
+}
+
+.skills__group + .skills__group {
+  margin-top: 14px;
+}
+
+.skills dt {
+  font-weight: 600;
+}
+
+.skills ul,
+.entries,
+.posts,
+.site-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a run of items, each kept whole, spaced rather than punctuated */
+.skills ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  row-gap: 2px;
+}
+
+.entries li + li {
+  margin-top: 20px;
+}
+
+.entries h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.entries__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin: 2px 0 0;
+  color: #bccbc6;
+  font-size: 15px;
+}
+
+.entries__text {
+  max-width: 76ch;
+  margin: 8px 0 0;
+}
+
+.posts li + li {
+  margin-top: 10px;
+}
+
+.sections a,
+.site-footer li a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(143, 179, 166, 0.9);
+  text-underline-offset: 4px;
+}
+
+.sections a:hover,
+.site-footer li a:hover {
+  color: #fff;
+  text-decoration-color: currentColor;
+}
+
+.sections a:focus-visible,
+.site-footer li a:focus-visible {
+  outline: 2px solid #eef4f2;
+  outline-offset: 3px;
+}
+
+/* The last thing on the page: above the canvas and the vignette, like the sections. */
+.site-footer {
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px clamp(24px, 6vw, 64px);
+  width: min(960px, 100% - 24px);
+  margin: 48px auto 12px;
+  padding: clamp(18px, 4vw, 44px);
+  color: #e6eeeb;
+  font: 400 17px / 1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* kept square and empty for the globe */
+.footer-globe {
+  flex: none;
+  width: clamp(160px, 24vw, 240px);
+  aspect-ratio: 1;
+}
+
+.site-footer__contact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.site-footer ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* a comfortable target for a finger */
+.site-footer li a {
+  display: inline-block;
+  padding-block: 4px;
+}
+
+@media (max-width: 560px) {
+  .skills__group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .sr-only {

@@ -4,6 +4,7 @@ import { HERO_EXIT } from '../scene/explodeShown'
 import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
+import { DownloadButton } from '../ui/DownloadButton'
 import { revealMode } from '../scroll/useScrollTimeline'
 import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from './fallbackStill'
 
@@ -40,23 +41,29 @@ function useElementSize(): [(el: HTMLElement | null) => void, Size | null] {
 }
 
 /**
- * Where the summary line goes: under the name, starting at its left edge, and below
- * anything the name can cover when the pane tilts.
+ * Where the summary line and the download link go: under the name, starting at its left
+ * edge, and below anything the name can cover when the pane tilts. Beside the ring the
+ * layout leaves room for one row, so the link follows the line, and the two may run on
+ * past the name, below the ring. Under the ring the line wraps within the name's width and
+ * the link goes below it.
  */
-function summaryStyle(at: HeroPixels, stage: Size) {
+function introPlacement(at: HeroPixels, stage: Size) {
   const fontSize = Math.min(19, Math.max(14, at.tileSize * 0.215))
   const left = Math.max(16, at.name.left)
   const room = stage.width - left - 16
-  // Under the ring the line wraps within the name's width. Beside it, the layout leaves
-  // room for one line only, so the line may run on past the name, below the ring.
   const beside = at.name.right < at.impact.x - at.ringRadius
-  const width = beside ? Math.max(at.name.right - left, fontSize * 40) : Math.max(at.name.right - left, 280)
-  return { left, top: at.nameReach.bottom + 8, width: Math.min(room, width), fontSize }
+  const nameWidth = at.name.right - left
+  // about the width of the line on one row, plus the link and the gap before it
+  const width = beside ? Math.max(nameWidth, fontSize * 40 + 240) : Math.max(nameWidth, 280)
+  return {
+    className: beside ? 'hero__intro hero__intro--placed hero__intro--row' : 'hero__intro hero__intro--placed',
+    style: { left, top: at.nameReach.bottom + 8, width: Math.min(room, width), fontSize },
+  }
 }
 
 /**
  * The first screen: the name (drawn by the glass scene, or part of the still image), the
- * summary line under it and the five institution tiles. On the `high` and `low` tiers the
+ * summary line and the download link under it, and the five institution tiles. On the `high` and `low` tiers the
  * tiles ring the impact point, in a layer that covers exactly the canvas's box; on the
  * `none` tier they are a static row under the still image.
  *
@@ -75,6 +82,7 @@ export function Hero() {
   const scrolls = live && !reducedMotion
   const gone = useStore(s => s.explode >= HERO_EXIT.stage[1]) && scrolls
   const mode = revealMode(tier, reducedMotion)
+  const intro = at && stage && introPlacement(at, stage)
 
   // a tile that can no longer be pointed at is not hovered
   useEffect(() => {
@@ -112,10 +120,13 @@ export function Hero() {
             inert={gone}
             style={{ '--exit-from': HERO_EXIT.stage[0], '--exit-to': HERO_EXIT.stage[1] } as CSSProperties}
           >
-            {at && stage && (
-              <p className="hero__summary hero__summary--placed" data-hero-summary style={summaryStyle(at, stage)}>
-                {summary}
-              </p>
+            {intro && (
+              <div className={intro.className} style={intro.style}>
+                <p className="hero__summary" data-hero-summary>
+                  {summary}
+                </p>
+                <DownloadButton />
+              </div>
             )}
           </div>
           {/* not in the stage: the tiles outlive the summary line, and leave the fixed layer to dock */}
@@ -123,9 +134,12 @@ export function Hero() {
         </>
       ) : (
         <div className="hero__tiles" data-hero-tiles>
-          <p className="hero__summary" data-hero-summary>
-            {summary}
-          </p>
+          <div className="hero__intro">
+            <p className="hero__summary" data-hero-summary>
+              {summary}
+            </p>
+            <DownloadButton />
+          </div>
           <IconRing mode={mode} />
         </div>
       )}

@@ -149,10 +149,11 @@ const GAP = 2.5
 /** The name never comes closer than this to the edge, even at full tilt. */
 const TILT_EDGE = 0.75
 /**
- * Room kept for the summary line, in CSS pixels, under the lowest the name's ink ever
- * reaches as the pane tilts: one line beside the ring, three under it.
+ * Room kept for the summary line and the download link, in CSS pixels, under the lowest
+ * the name's ink ever reaches as the pane tilts: beside the ring, one row with the link
+ * after the line; under it, three lines with the link below.
  */
-const SUMMARY_ROOM = { beside: 56, stacked: 84 }
+const SUMMARY_ROOM = { beside: 56, stacked: 132 }
 /** The name is at most this share of the viewport's height. */
 const NAME_MAX_HEIGHT = 0.56
 /** Side by side: the share of spare width left outside the name and outside the ring, in order of preference. */
