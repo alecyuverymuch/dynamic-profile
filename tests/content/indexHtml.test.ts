@@ -9,18 +9,16 @@ const page = new DOMParser().parseFromString(source, 'text/html')
 const meta = (selector: string) => page.querySelector(`meta[${selector}]`)?.getAttribute('content')
 
 describe('index.html', () => {
-  it('tells a visitor without JavaScript who this is and how to reach them', () => {
+  it('tells a visitor without JavaScript who this is and where to find him', () => {
     const block = page.querySelector('noscript')!
     expect(block.textContent).toContain('Alec Yu')
     expect(block.textContent).toContain(summary)
     expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([
-      `mailto:${contact.email}`,
-      `tel:${contact.phone.replace(/[^+\d]/g, '')}`,
       contact.github,
       contact.linkedin,
       contact.medium,
-      contact.resumePdf,
     ])
+    expect(source).not.toMatch(/mailto:|tel:|\.pdf|@gmail/)
   })
 
   it('describes itself to link previews, with no image or URL until there is a domain', () => {

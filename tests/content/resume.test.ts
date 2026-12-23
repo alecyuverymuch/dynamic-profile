@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import * as data from '../../src/content/resume'
 
-const cv = readFileSync('../career-ops/cv.md', 'utf8')
-const cvLine = (label: string) => cv.match(new RegExp(`\\*\\*${label}:\\*\\*\\s*(.+)`))![1].trim()
 
 it('orders institutions', () => expect(data.institutions.map(i => i.id)).toEqual(['accenture', 'troutwood', 'jci', 'cmu', 'uw']))
 it('tells every institution in paragraphs, with the skills applied there', () => {
@@ -21,10 +18,7 @@ it('lists every post with a date and a Medium or GitHub URL, none twice', () => 
   }
 })
 it('gives the GitHub profile', () => expect(data.contact.github).toBe('https://github.com/alecyuverymuch'))
-it('contact matches cv.md', () => {
-  expect(data.contact.phone).toBe(cvLine('Phone'))
-  expect(data.contact.email).toBe(cvLine('Email'))
-})
+it('publishes no email, phone or PDF', () => expect(Object.keys(data.contact).sort()).toEqual(['github', 'linkedin', 'medium']))
 it('has no skills list: skills are told per institution', () => expect('skills' in data).toBe(false))
 it('is not Claude-centric in headline positions', () => {
   const lead = [data.summary, ...data.institutions.map(i => i.paragraphs[0].text)]

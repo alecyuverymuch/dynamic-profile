@@ -143,10 +143,7 @@ export const posts: Post[] = [
 ]
 
 export const contact: Contact = {
-  phone: '+1-414-915-9858',
-  email: 'alecxisxhere@gmail.com',
   linkedin: 'https://linkedin.com/in/alec-yu-03a161b6',
   medium: 'https://medium.com/@alecyuverymuch',
   github: 'https://github.com/alecyuverymuch',
-  resumePdf: '/resume/alec-yu-resume.pdf',
 }

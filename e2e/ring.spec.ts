@@ -229,6 +229,5 @@ test('the hero leads to GitHub, LinkedIn and Medium, and offers no PDF', async (
   }
   await expect(page.locator('#hero a[download], #hero .download-button')).toHaveCount(0)
   await expect(page.locator('#hero').getByRole('link', { name: /download|pdf/i })).toHaveCount(0)
-  // the footer keeps the PDF
-  await expect(page.locator('footer').getByRole('link', { name: /download/i })).toHaveAttribute('href', contact.resumePdf)
+  await expect(page.locator('footer').getByRole('link', { name: /download|pdf/i })).toHaveCount(0)
 })

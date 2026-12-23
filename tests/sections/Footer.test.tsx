@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { contact } from '../../src/content/resume'
 import { Footer } from '../../src/sections/Footer'
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 afterEach(cleanup)
 
 describe('Footer', () => {
@@ -15,14 +13,6 @@ describe('Footer', () => {
   })
 
   it('footer links', () => {
-    expect(screen.getByRole('link', { name: /call|phone|\+?\d/i })).toHaveAttribute(
-      'href',
-      `tel:${contact.phone.replace(/[^+\d]/g, '')}`,
-    )
-    expect(screen.getByRole('link', { name: new RegExp(escapeRe(contact.email)) })).toHaveAttribute(
-      'href',
-      `mailto:${contact.email}`,
-    )
     expect(screen.getByRole('link', { name: /linkedin/i })).toHaveAttribute(
       'href',
       expect.stringContaining('linkedin.com/in/alec-yu-03a161b6'),
@@ -34,8 +24,7 @@ describe('Footer', () => {
     )
   })
 
-  it('shows the phone number readably and opens social links in a new tab', () => {
-    expect(screen.getByRole('link', { name: '+1 414 915 9858' })).toBeInTheDocument()
+  it('opens social links in a new tab', () => {
     for (const name of [/github/i, /linkedin/i, /medium/i]) {
       const a = screen.getByRole('link', { name })
       expect(a).toHaveAttribute('target', '_blank')
@@ -43,8 +32,9 @@ describe('Footer', () => {
     }
   })
 
-  it('offers the PDF and shows the globe', () => {
-    expect(screen.getByRole('link', { name: /download/i })).toHaveAttribute('href', contact.resumePdf)
+  it('publishes no email, phone or PDF, and shows the globe', () => {
+    expect(screen.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual([contact.github, contact.linkedin, contact.medium])
+    expect(document.body.innerHTML).not.toMatch(/mailto:|tel:|\.pdf|@gmail/)
     expect(screen.getByRole('img', { name: 'Rotating globe' })).toHaveClass('footer-globe')
   })
 })

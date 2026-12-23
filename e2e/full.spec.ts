@@ -108,7 +108,7 @@ test('with the 3D off, all resume text is in the page, readable and selectable',
 })
 
 for (const query of ['?still=1', '?tier=none']) {
-  test(`the GitHub links are in the hero, the footer and the CMU panel; the PDF only in the footer (${query})`, async ({ page }) => {
+  test(`the GitHub links are in the hero, the footer and the CMU panel; no PDF anywhere (${query})`, async ({ page }) => {
     if (query === '?tier=none') await page.goto('/' + query)
     else await openHero(page, query)
     const hero = page.locator('#hero')
@@ -121,8 +121,7 @@ for (const query of ['?still=1', '?tier=none']) {
       await expect(hero.getByRole('link', { name, exact: true })).toBeInViewport()
     }
     await expect(hero.locator('a[download]')).toHaveCount(0)
-    await expect(page.locator('a[download]')).toHaveCount(1)
-    await expect(page.locator('footer a[download]')).toHaveAttribute('href', contact.resumePdf)
+    await expect(page.locator('a[download], a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0)
     await expect(page.locator('footer').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', contact.github)
     const project = institutions.find(i => i.id === 'cmu')!.paragraphs.find(p => p.link)!.link!
     await expect(page.locator('#section-cmu').getByRole('link', { name: project.label })).toHaveAttribute('href', project.href)

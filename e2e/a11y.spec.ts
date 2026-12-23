@@ -96,7 +96,7 @@ test('focus rings show on the dark ground', async ({ page }, info) => {
   }
   // focus() from script counts as keyboard focus for :focus-visible on these elements
   await page.keyboard.press('Tab')
-  for (const selector of ['[data-icon]', '.social-link', '.download-button', '.sections a', '.site-footer li a']) {
+  for (const selector of ['[data-icon]', '.social-link', '.sections a', '.site-footer li a']) {
     const r = await ring(selector)
     expect(r.style, selector).not.toBe('none')
     expect(r.width, selector).toBeGreaterThanOrEqual(2)

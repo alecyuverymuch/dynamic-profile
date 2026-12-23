@@ -7,11 +7,14 @@ test.setTimeout(180_000)
 const toBottom = (page: Page) =>
   page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
 
-/** The footer's email and download links are on screen, and nothing lies over them. */
+/** The footer's links are on screen, and nothing lies over them; there is no email, phone or PDF. */
 async function footerWorks(page: Page) {
   await toBottom(page)
   const footer = page.locator('footer')
-  for (const link of [footer.getByRole('link', { name: contact.email }), footer.getByRole('link', { name: /download/i })]) {
+  await expect(footer.locator('a[href^="mailto:"], a[href^="tel:"], a[href$=".pdf"], a[download]')).toHaveCount(0)
+  for (const name of ['GitHub', 'LinkedIn', 'Medium']) {
+    const link = footer.getByRole('link', { name, exact: true })
+    await expect(link).toHaveAttribute('href', contact[name.toLowerCase() as 'github' | 'linkedin' | 'medium'])
     await expect(link).toBeInViewport({ ratio: 1 })
     await expect(link).toBeVisible()
     await link.click({ trial: true })
@@ -45,15 +48,14 @@ test.describe('reduced motion', () => {
   })
 })
 
-test('the PDF is served as a PDF', async ({ request }) => {
-  const res = await request.get('http://localhost:5173' + contact.resumePdf)
-  expect(res.status()).toBe(200)
-  expect(res.headers()['content-type']).toContain('application/pdf')
+test('the old resume PDF is no longer served', async ({ request }) => {
+  const res = await request.get('http://localhost:5173/resume/alec-yu-resume.pdf')
+  expect(res.headers()['content-type'] ?? '').not.toContain('application/pdf')
 })
 
 test('the hero links are clear of the name, the summary, the tiles and each other, and reachable', async ({ page }, info) => {
   await openHero(page, '?still=1')
-  // the three profiles; the PDF is only in the footer
+  // the three profiles, and no PDF
   const links = page.locator('#hero a')
   await expect(links).toHaveCount(3)
   await expect(page.locator('#hero').getByRole('link', { name: /download/i })).toHaveCount(0)

@@ -36,10 +36,7 @@ export interface Post {
 }
 
 export interface Contact {
-  phone: string
-  email: string
   linkedin: string
   medium: string
   github: string
-  resumePdf: string
 }

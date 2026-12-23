@@ -57,10 +57,9 @@ test.describe('without JavaScript', () => {
       ['GitHub', contact.github],
       ['LinkedIn', contact.linkedin],
       ['Medium', contact.medium],
-      ['Resume (PDF)', contact.resumePdf],
     ])
       await expect(page.getByRole('link', { name })).toHaveAttribute('href', href)
-    expect((await page.request.get(contact.resumePdf)).ok()).toBe(true)
+    await expect(page.locator('a[href^="mailto:"], a[href^="tel:"], a[href$=".pdf"]')).toHaveCount(0)
     await page.screenshot({ path: 'e2e/shots/prod-noscript.png' })
   })
 })
