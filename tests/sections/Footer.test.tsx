@@ -43,11 +43,9 @@ describe('Footer', () => {
     }
   })
 
-  it('offers the PDF and keeps a hidden place for the globe', () => {
+  it('offers the PDF and shows the globe', () => {
     expect(screen.getByRole('link', { name: /download/i })).toHaveAttribute('href', contact.resumePdf)
-    const globe = document.querySelector('.footer-globe')
-    expect(globe).toBeEmptyDOMElement()
-    expect(globe).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('img', { name: 'Rotating globe' })).toHaveClass('footer-globe')
   })
 })
 

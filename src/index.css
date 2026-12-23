@@ -679,11 +679,27 @@ body {
   font: 400 17px / 1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* kept square and empty for the globe */
+/*
+ * The globe: 64 by 32 characters (AsciiGlobe.tsx). A monospace glyph is about 0.6em wide,
+ * so with 1.2em lines a cell is half as wide as tall and the box is square. Its size is
+ * fixed, so that redrawing it never lays out the page.
+ */
 .footer-globe {
+  --glyph: 6.5px;
   flex: none;
-  width: clamp(160px, 24vw, 240px);
-  aspect-ratio: 1;
+  box-sizing: content-box;
+  /* in ch, so that the glyphs are never clipped whatever the font's advance */
+  width: 64ch;
+  height: calc(var(--glyph) * 1.2 * 32);
+  margin: 0;
+  overflow: hidden;
+  contain: strict;
+  color: #a9bcb4;
+  font: 700 var(--glyph) / 1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  text-size-adjust: none;
+  user-select: none;
 }
 
 .site-footer__contact {
@@ -714,6 +730,11 @@ body {
   .site-footer {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .footer-globe {
+    --glyph: 4.8px;
+    align-self: center;
   }
 }
 

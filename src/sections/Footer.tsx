@@ -1,6 +1,7 @@
 import { contact } from '../content/resume'
 import { DownloadButton } from '../ui/DownloadButton'
 import { GlassPanel } from '../ui/GlassPanel'
+import { AsciiGlobe } from './AsciiGlobe'
 
 /** `+1-414-915-9858` as it is read (`+1 414 915 9858`) and as it is dialled. */
 const PHONE_TEXT = contact.phone.replaceAll('-', ' ')
@@ -10,8 +11,7 @@ const PHONE_HREF = `tel:${contact.phone.replace(/[^+\d]/g, '')}`
 export function Footer() {
   return (
     <GlassPanel as="footer" className="site-footer">
-      {/* where the globe goes */}
-      <div className="footer-globe" aria-hidden="true" />
+      <AsciiGlobe />
       <div className="site-footer__contact">
         <ul>
           <li>
