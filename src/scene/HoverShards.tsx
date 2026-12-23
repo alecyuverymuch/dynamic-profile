@@ -5,11 +5,14 @@ import { institutions } from '../content/resume'
 import type { InstitutionId } from '../content/types'
 import { useStore } from '../state/store'
 import { explodeShown, HERO_EXIT } from './explodeShown'
-import { useGlassMaterials } from './glassMaterial'
+import { useGlassMaterials } from './glassContext'
 import { hoverLamp } from './hoverLamp'
 import { HOVER, hoverPlacement, type HoverPiece } from './hoverPlacement'
 import { CAMERA, heroLayout, ringPositions, worldSize } from './layout'
-import { shardsUrl, useShardParts, type ShardPart } from './Shards'
+import { shardsUrl, useShardParts, type ShardPart } from './shardModel'
+
+/** Each institution's place on the ring, looked up every frame without allocating. */
+const RING_INDEX = new Map<string, number>(institutions.map((institution, i) => [institution.id, i]))
 
 declare global {
   interface Window {
@@ -203,7 +206,7 @@ export function HoverShards() {
     } else if (target > s.formed) s.formed = Math.min(1, s.formed + (delta * 1000) / HOVER.formMs)
     else if (target < s.formed) s.formed = Math.max(0, s.formed - (delta * 1000) / HOVER.dissolveMs)
 
-    const index = institutions.findIndex(i => i.id === s.shown)
+    const index = s.shown === null ? -1 : (RING_INDEX.get(s.shown) ?? -1)
     if (s.formed === 0 || index < 0 || fits.length === 0) {
       if (s.drawn > 0) for (const piece of pieces.current) if (piece) piece.visible = false
       s.drawn = 0

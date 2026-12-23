@@ -34,12 +34,23 @@ export function detectTier(env: TierEnv): Tier {
   return 'high'
 }
 
+/**
+ * Probe contexts that could not be released. Kept for the page's life: when the garbage
+ * collector finalises a live WebGL context, Chrome waits for the GPU to drain (glFinish)
+ * on the main thread, which while the glass is drawing is a frame of 0.6 to 1.6 s, at
+ * whatever moment the collector picks, typically during the first scroll.
+ */
+const unreleasedProbes: WebGL2RenderingContext[] = []
+
 function hasWebGL2(): boolean {
   try {
     const gl = document.createElement('canvas').getContext('webgl2')
     if (!gl) return false
-    // hand the probe context back at once: browsers cap how many a page may hold
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    // hand the probe context back at once: browsers cap how many a page may hold, and a
+    // lost context costs nothing when it is collected
+    const lose = gl.getExtension('WEBGL_lose_context')
+    if (lose) lose.loseContext()
+    else unreleasedProbes.push(gl)
     return true
   } catch {
     return false

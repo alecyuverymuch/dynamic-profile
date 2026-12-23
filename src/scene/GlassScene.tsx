@@ -13,7 +13,8 @@ import { CAMERA, heroLayout, IDLE_TILT, namePlacement, TILT } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
 import { RATIO_RANGE } from './pixelRatio'
-import { Shards, ShardsGuard, shardsUrl, useShardRest } from './Shards'
+import { Shards, ShardsGuard } from './Shards'
+import { shardsUrl, useShardRest } from './shardModel'
 
 declare global {
   interface Window {

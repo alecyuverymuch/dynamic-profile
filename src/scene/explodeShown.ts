@@ -48,8 +48,15 @@ export const HERO_EXIT = {
   dock: {
     first: [0.52, 0.92],
     rest: [0.24, 0.62],
-    /** Added to `rest` for each place in the leaving order, which runs from the last tile back to the second. */
+    /** Added to `rest` for each place in the leaving order. */
     stagger: 0.045,
+    /**
+     * The order the four lower panels' tiles leave in, as institution indices. Mostly the
+     * deepest first, as it has the furthest to go. Carnegie Mellon goes before UW-Madison:
+     * on a portrait ring UW's slot is straight above CMU's, and UW, dropping first, would
+     * pass across the CMU tile still on the ring.
+     */
+    leaveOrder: [3, 4, 2, 1],
   },
 } as const
 
@@ -58,12 +65,13 @@ function fadeIn([from, to]: readonly [number, number], progress: number): number
   return 1 - fadeOut([from, to], progress)
 }
 
-/** The explosion range over which the tile at `index` (institution order, of `count`) flies to its dock. */
-export function dockRange(index: number, count = 5): [number, number] {
-  const { first, rest, stagger } = HERO_EXIT.dock
+/** The explosion range over which the tile at `index` (institution order) flies to its dock. */
+export function dockRange(index: number): [number, number] {
+  const { first, rest, stagger, leaveOrder } = HERO_EXIT.dock
   if (index === 0) return [first[0], first[1]]
-  // the deepest panel's tile leaves first: it is the fastest, so none catches up another
-  const shift = (count - 1 - index) * stagger
+  const place = (leaveOrder as readonly number[]).indexOf(index)
+  // a tile the order does not name leaves after all those it does
+  const shift = (place >= 0 ? place : Math.max(leaveOrder.length, index)) * stagger
   return [rest[0] + shift, rest[1] + shift]
 }
 

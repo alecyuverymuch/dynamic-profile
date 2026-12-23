@@ -47,6 +47,7 @@ vi.mock('@react-three/drei', async () => {
         const material = new three.MeshPhysicalMaterial({ name })
         ref?.(material)
         return () => ref?.(null)
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- a mounted material is built once, like drei's
       }, [])
       return null
     },
@@ -60,6 +61,7 @@ vi.mock('../../src/scene/glassTextures', async () => {
 })
 
 import * as glass from '../../src/scene/glassMaterial'
+import { useGlassMaterials } from '../../src/scene/glassContext'
 
 type Materials = { face: THREE.Material | null; edge: THREE.Material | null }
 const Capture = glass.GlassCapture
@@ -79,7 +81,7 @@ beforeEach(() => {
 it('gives two components the same materials from one buffer and one capture pass', () => {
   const seen: Record<string, Materials> = {}
   function Consumer({ id }: { id: string }) {
-    const got = glass.useGlassMaterials('high')
+    const got = useGlassMaterials('high')
     seen[id] = { face: got.face, edge: got.edge }
     return null
   }
@@ -108,7 +110,7 @@ it('low tier: shared materials, but no buffer and no capture pass', async () => 
   try {
     const seen: Record<string, Materials> = {}
     function Consumer({ id }: { id: string }) {
-      const got = glass.useGlassMaterials('low')
+      const got = useGlassMaterials('low')
       seen[id] = { face: got.face, edge: got.edge }
       return null
     }
@@ -139,7 +141,7 @@ it('none tier: no materials, no buffer, no capture pass', async () => {
   useStore.getState().setTier('none')
   try {
     function Consumer() {
-      const got = glass.useGlassMaterials('none')
+      const got = useGlassMaterials('none')
       expect(got.face).toBeNull()
       expect(got.edge).toBeNull()
       return null
@@ -188,7 +190,7 @@ it('reports a second capture pass mounted beside the first', () => {
 
 it('refuses to hand out materials outside the capture owner', () => {
   function Orphan() {
-    glass.useGlassMaterials('high')
+    useGlassMaterials('high')
     return null
   }
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})

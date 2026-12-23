@@ -76,6 +76,8 @@ export function NameType({ position, scale }: { position: [number, number, numbe
     const warming = frames.current++ < WARM_FRAMES
     const material = opacity < 1 || warming ? materials.fading : materials.solid
     mesh.current.material = material
+    // a three.js material, mutated in the frame loop by design; React never reads it
+    // eslint-disable-next-line react/immutability
     material.opacity = opacity
     material.alphaTest = ALPHA_TEST * opacity
   }, -2)

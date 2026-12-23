@@ -79,6 +79,8 @@ export function Lighting({ pointer }: { pointer: RefObject<{ x: number; y: numbe
 
   useLayoutEffect(() => {
     const target = buildRoomEnvironment(gl)
+    // the scene is three.js's, not React state: setting its environment is what this hook is for
+    // eslint-disable-next-line react/immutability
     scene.environment = target.texture
     return () => {
       scene.environment = null

@@ -24,7 +24,7 @@ import { drawBend, drawEdgeBreakup, drawGrime, drawWaves } from './glassTextures
  * `breakup` varies roughness along the fracture so glints start and stop, and `glow` is
  * the green light a thick fracture face leaks, gated by the same map and by the key light.
  */
-export const GLASS = {
+const GLASS = {
   face: {
     color: '#e4f5ee',
     roughness: 0.5,
@@ -73,12 +73,10 @@ export const GLASS = {
  * high tier; `glow` scales the green leak, which flat facets facing the key light would
  * otherwise show at full strength along their whole length.
  */
-export const GLASS_LOW = {
+const GLASS_LOW = {
   face: { absorb: 0.1, curve: 1.2 },
   edge: { absorb: 0.45, curve: 1.25, smoothest: 0.1, glow: 0.55 },
 }
-
-export { useGlassMaterials, type GlassMaterials } from './glassContext'
 
 /**
  * How the glass changes once it is in flight. At rest the pane is uneven: the face bends
@@ -420,7 +418,8 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
 
   useEffect(() => {
     if (++captures > 1) console.error('GlassCapture: more than one capture pass is mounted')
-    return () => void captures--
+    // never below zero, whatever order a hot update unmounts and remounts in
+    return () => void (captures = Math.max(0, captures - 1))
   }, [])
 
   useFrame(({ gl, scene, camera }) => {
@@ -433,14 +432,15 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
     waviness.setScalar(GLASS.face.waviness * (1 - f))
     // the explosion is complete: no glass is drawn, so nothing reads the capture
     if (explodeShown.value >= 1) return
-    const toneMapping = gl.toneMapping
-    gl.toneMapping = THREE.NoToneMapping
+    // three.js objects are mutated in the frame loop by design; React never reads `visible`.
+    // (No tone mapping to switch off: three applies it only when drawing to the screen.)
+    // eslint-disable-next-line react/immutability
     face.visible = edge.visible = false
     gl.setRenderTarget(behind)
     gl.render(scene, camera)
     gl.setRenderTarget(null)
+    // eslint-disable-next-line react/immutability
     face.visible = edge.visible = true
-    gl.toneMapping = toneMapping
   }, -1)
 
   return (

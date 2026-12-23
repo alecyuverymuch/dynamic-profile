@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { explodeShown, fadeOut, HERO_EXIT } from './explodeShown'
 import { seededRandom } from './random'
@@ -21,6 +21,8 @@ export function Dust() {
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     return g
   }, [])
+  // a geometry handed in as a prop is not the object's own: it is not freed on unmount
+  useEffect(() => () => geometry.dispose(), [geometry])
 
   const points = useRef<THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>>(null)
   useFrame(() => {
