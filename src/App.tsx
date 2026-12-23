@@ -1,6 +1,7 @@
 import './index.css'
 import { institutions } from './content/resume'
 import type { CSSProperties } from 'react'
+import { CanvasBoundary } from './scene/CanvasBoundary'
 import { HERO_EXIT } from './scene/explodeShown'
 import { GlassScene } from './scene/GlassScene'
 import { useQualityTier } from './scene/useQualityTier'
@@ -21,7 +22,11 @@ export default function App() {
 
   return (
     <>
-      {tier !== 'none' && <GlassScene />}
+      {tier !== 'none' && (
+        <CanvasBoundary>
+          <GlassScene />
+        </CanvasBoundary>
+      )}
       <div className={inHero ? 'vignette vignette--in-hero' : 'vignette'} aria-hidden="true" />
       <Hero />
       {/* `data-reveal` decides how the `.section-panel`s inside become visible: see index.css. */}

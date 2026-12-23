@@ -59,5 +59,5 @@ export function AsciiGlobe() {
     }
   }, [reducedMotion])
 
-  return <pre ref={ref} className="footer-globe" role="img" aria-label="Rotating globe" />
+  return <pre ref={ref} className="footer-globe" role="img" aria-label={reducedMotion ? 'Globe' : 'Rotating globe'} />
 }

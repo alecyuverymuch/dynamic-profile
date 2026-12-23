@@ -83,6 +83,21 @@ test('(c) a deep link to a section opens with the glass gone', async ({ page }) 
   await expect(page.locator('.hero-stage')).toHaveAttribute('inert', '')
 })
 
+test('a reload of a URL with a fragment opens where the reader was, not at the fragment', async ({ page }) => {
+  await page.goto(BASE + '#section-jci')
+  await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 })
+  // a fresh navigation goes to the fragment
+  await expect(page.locator('#section-jci h2')).toBeInViewport()
+  const atFragment = await page.evaluate(() => window.scrollY)
+  await scrollToY(page, 1000)
+  expect(Math.abs(atFragment - 1000)).toBeGreaterThan(200)
+  await page.reload()
+  await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 })
+  // past the load event and after it, so a late jump to the fragment would show
+  await page.waitForTimeout(500)
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - 1000)).toBeLessThanOrEqual(2)
+})
+
 test('a malformed fragment does not blank the page', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(String(e)))

@@ -52,10 +52,11 @@ let placed = false
 const SCROLL_KEY = 'scroll-y'
 
 /**
- * Puts the page where it should open, once, after React has rendered the sections: at the
- * URL's fragment (the browser looked for it before its target existed), or, on a reload
- * or back/forward, where it was left. The browser's own restoration is switched off: it
- * races the first render and sometimes leaves the page at the top.
+ * Puts the page where it should open, once, after React has rendered the sections: on a
+ * reload or back/forward, where it was left; otherwise, or if that was not saved, at the
+ * URL's fragment (the browser looked for it before its target existed). The browser's own
+ * restoration is switched off: it races the first render and sometimes leaves the page at
+ * the top.
  */
 function placePage() {
   if (placed) return
@@ -69,20 +70,21 @@ function placePage() {
     }
   }
   window.addEventListener('pagehide', save)
-  const id = fragmentId(window.location.hash)
-  if (id) {
-    document.getElementById(id)?.scrollIntoView()
-    return
-  }
   const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
-  if (navigation?.type !== 'reload' && navigation?.type !== 'back_forward') return
-  let saved: string | null = null
-  try {
-    saved = sessionStorage.getItem(SCROLL_KEY)
-  } catch {
-    return
+  if (navigation?.type === 'reload' || navigation?.type === 'back_forward') {
+    let saved: string | null = null
+    try {
+      saved = sessionStorage.getItem(SCROLL_KEY)
+    } catch {
+      // storage unavailable: the fragment, if any, is the next best thing
+    }
+    if (saved) {
+      window.scrollTo({ top: Number(saved), behavior: 'instant' })
+      return
+    }
   }
-  if (saved) window.scrollTo({ top: Number(saved), behavior: 'instant' })
+  const id = fragmentId(window.location.hash)
+  if (id) document.getElementById(id)?.scrollIntoView()
 }
 
 /**

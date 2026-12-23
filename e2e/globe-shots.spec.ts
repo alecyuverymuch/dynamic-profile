@@ -8,7 +8,7 @@ test('screenshot of the footer globe', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openHero(page, '?still=1')
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-  const globe = page.getByRole('img', { name: 'Rotating globe' })
+  const globe = page.getByRole('img', { name: 'Globe', exact: true })
   await expect(globe).toBeInViewport({ ratio: 1 })
   // round: the grid is square on screen, and no glyph is clipped at its side
   const box = await globe.evaluate(el => ({

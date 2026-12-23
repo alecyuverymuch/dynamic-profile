@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AsciiGlobe } from '../../src/sections/AsciiGlobe'
 import { useStore } from '../../src/state/store'
 
-const globe = () => screen.getByRole('img', { name: 'Rotating globe' })
+const globe = () => screen.getByRole('img', { name: /globe/i })
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
 beforeEach(() => {
@@ -22,6 +22,7 @@ afterEach(() => {
 describe('AsciiGlobe', () => {
   it('is a decorative image that cannot be focused', () => {
     render(<AsciiGlobe />)
+    expect(globe()).toHaveAccessibleName('Rotating globe')
     expect(globe().tagName).toBe('PRE')
     expect(globe()).not.toHaveAttribute('tabindex')
     expect(globe().textContent!.trim()).not.toBe('')
@@ -37,6 +38,7 @@ describe('AsciiGlobe', () => {
   it('holds still under reduced motion', () => {
     useStore.getState().setReducedMotion(true)
     render(<AsciiGlobe />)
+    expect(globe()).toHaveAccessibleName('Globe')
     const before = globe().textContent
     expect(before!.trim()).not.toBe('')
     advance(1000)

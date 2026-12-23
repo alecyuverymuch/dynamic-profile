@@ -75,6 +75,37 @@ test('model fails to load: falls back to the still image without an uncaught err
   expect(errors).toEqual([])
 })
 
+test('the WebGL probe succeeds but the real context cannot be made: the resume stays, over the still image', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      // the probe's canvas is never in the document; the scene's is
+      if (kind === 'webgl2' && this.isConnected) {
+        ;(window as unknown as { __refused: boolean }).__refused = true
+        return null
+      }
+      return (real as (...a: unknown[]) => unknown).call(this, kind, ...rest)
+    } as typeof real
+  })
+  await page.goto(SITE)
+  await expectStillImage(page)
+  // the scene did ask for its context and was refused: the failure under test happened
+  expect(await page.evaluate(() => (window as unknown as { __refused?: boolean }).__refused)).toBe(true)
+  for (const institution of institutions) {
+    await expect(page.getByRole('heading', { name: institution.name, exact: true })).toBeVisible()
+    await expect(page.locator('body')).toContainText(institution.bullets[0])
+  }
+  await expect(page.locator('main')).toHaveAttribute('data-reveal', 'static')
+  const first = page.locator('.section-panel').first()
+  expect(await first.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+  await page.waitForTimeout(500)
+  expect(errors).toEqual([])
+})
+
 test('WebGL context lost: falls back to the still image', async ({ page }) => {
   await openHero(page, '?still=1')
   await page.evaluate(() => {
