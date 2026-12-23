@@ -27,6 +27,25 @@ export interface TileGlass {
   dispose: () => void
 }
 
+/**
+ * Where the tiles are, for the high tier's second capture (the tiles' frost sees the
+ * pane's glass through it). Written by GlassTiles each frame, read by the capture owner.
+ * UV of the canvas, origin bottom left; `on` false when no tile is drawn.
+ */
+export interface TileRegion {
+  on: boolean
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/** Writes the region (`null`: no tile drawn). Out here: it is mutated from the frame loop. */
+export function setTileRegion(region: TileRegion, box: [number, number, number, number] | null) {
+  region.on = box !== null
+  if (box) [region.x0, region.y0, region.x1, region.y1] = box
+}
+
 export interface GlassMaterials {
   face: THREE.Material | null
   edge: THREE.Material | null
@@ -38,9 +57,16 @@ export interface GlassMaterials {
    * Add on mount, delete on unmount.
    */
   captureHidden: Set<THREE.Object3D>
+  tileRegion: TileRegion
 }
 
-export const NO_GLASS: GlassMaterials = { face: null, edge: null, makeTileGlass: null, captureHidden: new Set() }
+export const NO_GLASS: GlassMaterials = {
+  face: null,
+  edge: null,
+  makeTileGlass: null,
+  captureHidden: new Set(),
+  tileRegion: { on: false, x0: 0, y0: 0, x1: 0, y1: 0 },
+}
 
 /**
  * The pair built by <GlassCapture>. Kept in a module of its own, away from the material

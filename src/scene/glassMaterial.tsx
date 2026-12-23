@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode }
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { explodeShown } from './explodeShown'
-import { GlassContext, type TileGlass, type TileMaps } from './glassContext'
+import { GlassContext, type TileGlass, type TileMaps, type TileRegion } from './glassContext'
 import { hoverLamp } from './hoverLamp'
 import { drawBend, drawEdgeBreakup, drawGrime, drawWaves } from './glassTextures'
 
@@ -82,7 +82,10 @@ const GLASS_LOW = {
  * The frosted icon tiles (GlassTiles): Alec's prototype (spike/tile-crack.ts), the darker
  * second pass. Each tile has a material pair of its own, made by `makeTileGlass`.
  *
- * Face: frosted glass over the scene behind. Its roughness map carries the frost
+ * Face: frosted glass over the scene behind, as the tiles' own capture sees it: the
+ * backing, name and dust and the pane's glass in front of them, over the tiles' region
+ * only, at TILE_CAPTURE.scale of the canvas (once the glass lifts, the main capture). A
+ * faint pale-green `scatter` lifts it off the dark ground. Its roughness map carries the frost
  * (CRACK.frost) everywhere and full roughness on the etched logo, which also glows a
  * little (`glow`). The frost is a blur of the shared capture: each of `samples` reads is
  * offset by a random point in a disc of `blur` times the tile's edge (in CSS pixels,
@@ -95,6 +98,9 @@ const GLASS_LOW = {
  * Low: no capture to blur. The face is a veil instead: a dark, rough diffuse coat that
  * hides most of what is behind it (`cover`), with the same etched glow.
  */
+/** The tiles' capture: this share of the canvas's CSS size (the frost blurs it anyway). */
+const TILE_CAPTURE = { scale: 0.5 }
+
 const TILE_GLASS = {
   face: {
     color: '#a7bcb5',
@@ -109,6 +115,9 @@ const TILE_GLASS = {
     /** Share of the tile's edge. */
     blur: 0.05,
     samples: 8,
+    /** Light the frost scatters back towards the camera whatever is behind: pale green. */
+    scatter: '#a9d8c4',
+    scatterIntensity: 0.03,
   },
   low: { color: '#0c1413', cover: 0.82, curve: 1.2 },
 }
@@ -250,7 +259,18 @@ function patchFrost(material: THREE.Material, radius: { value: THREE.Vector2 }) 
       return texture2D(buffer, fragCoord.xy + vec2(cos(frostAngle), sin(frostAngle)) * frostReach * frostRadius);`,
       'tile frost',
     )
-    shader.fragmentShader = `uniform vec2 frostRadius;\nfloat frostSeed = 0.0;\n` + shader.fragmentShader
+    // the scatter: a faint lift of the dark ground, lit by nothing in particular
+    shader.uniforms.frostScatter = {
+      value: new THREE.Color(TILE_GLASS.face.scatter).multiplyScalar(TILE_GLASS.face.scatterIntensity),
+    }
+    shader.fragmentShader = replaceOnce(
+      shader.fragmentShader,
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += frostScatter;`,
+      'tile scatter',
+    )
+    shader.fragmentShader = `uniform vec2 frostRadius;\nuniform vec3 frostScatter;\nfloat frostSeed = 0.0;\n` + shader.fragmentShader
   })
 }
 
@@ -351,6 +371,7 @@ type GlassSink = {
   onTiles: (make: MakeTileGlass | null) => void
   /** See `GlassMaterials.captureHidden`. */
   captureHidden: Set<THREE.Object3D>
+  tileRegion: TileRegion
 }
 
 /**
@@ -527,17 +548,25 @@ const wasVisible: boolean[] = []
 const waviness = new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness)
 
 /**
- * Owns everything that costs frame time: the one capture target, the one extra render of
- * the backing, name and dust per frame, and the two material instances. Rendered only on
+ * Owns everything that costs frame time: the capture of the backing, name and dust behind
+ * the glass; while the tiles are drawn and the glass is at rest, a second, scissored
+ * capture of the tiles' region with the pane's glass in it; and the material instances. Rendered only on
  * the high tier, once, by <GlassCapture>.
  */
-function HighGlass({ onFace, onEdge, onTiles, captureHidden }: GlassSink) {
+function HighGlass({ onFace, onEdge, onTiles, captureHidden, tileRegion }: GlassSink) {
   const size = useThree(s => s.size)
   const dpr = useThree(s => s.viewport.dpr)
   const scale = Math.min(dpr, BUFFER_MAX_DPR)
   const behind = useFBO(Math.max(1, Math.round(size.width * scale)), Math.max(1, Math.round(size.height * scale)), {
     samples: 4,
   })
+  // the tiles' own view of what is behind them: the scene with the pane's glass, only
+  // over the tiles' region (scissored) and at a fraction of the canvas's size
+  const tileBehind = useFBO(
+    Math.max(1, Math.round(size.width * TILE_CAPTURE.scale)),
+    Math.max(1, Math.round(size.height * TILE_CAPTURE.scale)),
+    { samples: 0 },
+  )
   const textures = useMemo(
     () => ({ grime: drawGrime(), waves: drawWaves(), bend: drawBend(), breakup: drawEdgeBreakup() }),
     [],
@@ -571,7 +600,7 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden }: GlassSink) {
     const Transmission = face.constructor as new (samples: number, sampler: boolean) => Transmissive
     const shared = (m: Transmissive) =>
       Object.assign(m, {
-        buffer: behind.texture,
+        buffer: tileBehind.texture,
         transparent: true,
         premultipliedAlpha: true,
         distortion: 0,
@@ -620,7 +649,7 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden }: GlassSink) {
         setSize: (x, y) => void radius.value.set(x * f.blur, y * f.blur),
       })
     }
-  }, [face, edge, behind.texture, textures, tiles])
+  }, [face, edge, tileBehind.texture, textures, tiles])
   useEffect(() => {
     onTiles(makeTileGlass)
     return () => onTiles(null)
@@ -656,9 +685,30 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden }: GlassSink) {
     }
     gl.setRenderTarget(behind)
     gl.render(scene, camera)
-    gl.setRenderTarget(null)
     // eslint-disable-next-line react/immutability
     face.visible = edge.visible = true
+    // the tiles' capture: the pane's glass now drawn (reading the first), the tiles not.
+    // Only at rest: once the glass lifts, the tiles are leaving and their frost reads the
+    // first capture instead, so the scroll pays for one capture, as before.
+    const atRest = explodeShown.value === 0
+    // eslint-disable-next-line react/immutability
+    for (const material of tiles.live) (material as Transmissive).buffer = atRest ? tileBehind.texture : behind.texture
+    if (tileRegion.on && atRest) {
+      const { width: w, height: h } = tileBehind
+      const x0 = Math.max(0, Math.floor(tileRegion.x0 * w))
+      const y0 = Math.max(0, Math.floor(tileRegion.y0 * h))
+      const x1 = Math.min(w, Math.ceil(tileRegion.x1 * w))
+      const y1 = Math.min(h, Math.ceil(tileRegion.y1 * h))
+      if (x1 > x0 && y1 > y0) {
+        // eslint-disable-next-line react/immutability
+        tileBehind.scissor.set(x0, y0, x1 - x0, y1 - y0)
+        // eslint-disable-next-line react/immutability
+        tileBehind.scissorTest = true
+        gl.setRenderTarget(tileBehind)
+        gl.render(scene, camera)
+      }
+    }
+    gl.setRenderTarget(null)
     i = 0
     // eslint-disable-next-line react/immutability
     for (const object of captureHidden) object.visible = wasVisible[i++]
@@ -727,11 +777,12 @@ export function GlassCapture({ children }: { children?: ReactNode }) {
   const [makeTileGlass, setMakeTileGlass] = useState<{ make: MakeTileGlass | null }>({ make: null })
   const onTiles = useCallback((make: MakeTileGlass | null) => setMakeTileGlass({ make }), [])
   const [captureHidden] = useState(() => new Set<THREE.Object3D>())
+  const [tileRegion] = useState<TileRegion>(() => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0 }))
   const shared = useMemo(
-    () => ({ face, edge, makeTileGlass: makeTileGlass.make, captureHidden }),
-    [face, edge, makeTileGlass, captureHidden],
+    () => ({ face, edge, makeTileGlass: makeTileGlass.make, captureHidden, tileRegion }),
+    [face, edge, makeTileGlass, captureHidden, tileRegion],
   )
-  const sink = { onFace: setFace, onEdge: setEdge, onTiles, captureHidden }
+  const sink = { onFace: setFace, onEdge: setEdge, onTiles, captureHidden, tileRegion }
   return (
     <GlassContext.Provider value={shared}>
       {tier === 'high' && <HighGlass {...sink} />}

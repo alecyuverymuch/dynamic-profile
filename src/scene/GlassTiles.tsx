@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { HERO_EXIT } from './explodeShown'
-import { useGlassMaterials, type TileGlass, type TileMaps } from './glassContext'
-import { pixelsPerUnit } from './layout'
+import { setTileRegion, useGlassMaterials, type TileGlass, type TileMaps } from './glassContext'
+import { pixelsPerUnit, worldSize } from './layout'
 import { logoMask, tileLogoSources, tileMaps } from './tileLogos'
 import { glassTilePlaces, slabGeometry, TILE_DEPTH, TILE_OUTLINE, TILE_SEEN, type GlassTileKind } from './tileSlab'
 
@@ -26,6 +26,9 @@ declare global {
     }
   }
 }
+
+/** The tiles' capture covers each drawn tile out to this many half-widths from its centre. */
+const REGION_MARGIN = 1.6
 
 /** Frames drawn with every tile in place before the HTML tiles hide their own glass. */
 const READY_FRAMES = 2
@@ -85,7 +88,7 @@ function projectedBox(mesh: THREE.Mesh, camera: THREE.Camera, size: { width: num
  */
 export function GlassTiles() {
   const tier = useStore(s => s.tier)
-  const { makeTileGlass, captureHidden } = useGlassMaterials(tier)
+  const { makeTileGlass, captureHidden, tileRegion } = useGlassMaterials(tier)
   const { width, height } = useThree(s => s.size)
   const places = useMemo(() => glassTilePlaces({ width, height }), [width, height])
   const geometry = useMemo(() => slabGeometry(TILE_OUTLINE), [])
@@ -142,11 +145,16 @@ export function GlassTiles() {
 
   // before the capture (-1), so it sees which tiles are hidden
   useFrame(({ camera }) => {
-    if (!glass) return
+    if (!glass) return setTileRegion(tileRegion, null)
     const { explode, reducedMotion } = useStore.getState()
     const socials = reducedMotion ? 1 : stageOpacity(explode)
     const unit = pixelsPerUnit({ width, height })
     const report: NonNullable<Window['__glassTiles']>['tiles'] | null = import.meta.env.DEV ? [] : null
+    const world = worldSize({ width, height })
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
     for (let i = 0; i < places.length; i++) {
       const mesh = meshes.current[i]
       const place = places[i]
@@ -159,10 +167,22 @@ export function GlassTiles() {
       } else fade = socials
       mesh.visible = fade > 0
       glass[i].setFade(fade)
+      if (mesh.visible) {
+        // the region the tiles' capture covers: every drawn tile, with room for the blur
+        const reach = place.half * REGION_MARGIN
+        x0 = Math.min(x0, place.centre[0] - reach)
+        x1 = Math.max(x1, place.centre[0] + reach)
+        y0 = Math.min(y0, place.centre[1] - reach)
+        y1 = Math.max(y1, place.centre[1] + reach)
+      }
       const edge = 2 * place.half * unit
       glass[i].setSize(edge / width, edge / height)
       report?.push({ id: place.id, kind: place.kind, visible: mesh.visible, fade, box: projectedBox(mesh, camera, { width, height }) })
     }
+    setTileRegion(
+      tileRegion,
+      x1 > x0 ? [0.5 + x0 / world.width, 0.5 + y0 / world.height, 0.5 + x1 / world.width, 0.5 + y1 / world.height] : null,
+    )
     if (drawn.current <= READY_FRAMES && ++drawn.current === READY_FRAMES) useStore.getState().setGlassTiles(true)
     if (report) window.__glassTiles = { ready: drawn.current >= READY_FRAMES, tiles: report }
   }, -2)
