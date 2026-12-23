@@ -51,9 +51,11 @@ test('the PDF is served as a PDF', async ({ request }) => {
   expect(res.headers()['content-type']).toContain('application/pdf')
 })
 
-test('the hero download link is clear of the name, the summary and the tiles, and reachable', async ({ page }, info) => {
+test('the hero links are clear of the name, the summary, the tiles and each other, and reachable', async ({ page }, info) => {
   await openHero(page, '?still=1')
   const link = page.locator('#hero').getByRole('link', { name: /download/i })
+  const links = page.locator('#hero a')
+  await expect(links).toHaveCount(4)
   // the first tab stop, before the tiles
   await page.keyboard.press('Tab')
   await expect(link).toBeFocused()
@@ -78,20 +80,21 @@ test('the hero download link is clear of the name, the summary and the tiles, an
           page.evaluate(() => {
             type Box = { left: number; top: number; right: number; bottom: number }
             const hit = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-            const a = document.querySelector('#hero .download-button')!.getBoundingClientRect()
+            const links = [...document.querySelectorAll('#hero a')].map(el => el.getBoundingClientRect())
             const others = [
               window.__nameBox!,
               document.querySelector('[data-hero-summary]')!.getBoundingClientRect(),
               ...[...document.querySelectorAll('[data-icon]')].map(el => el.getBoundingClientRect()),
             ]
             return {
-              inside: a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight,
-              overlaps: others.filter(b => hit(a, b)).length,
+              inside: links.every(a => a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight),
+              overlaps: links.flatMap((a, i) => [...others, ...links.slice(i + 1)].filter(b => hit(a, b))).length,
+              small: links.filter(a => a.width < 40 || a.height < 40).length,
             }
           }),
         { message: `${width}x${height}`, timeout: 15_000 },
       )
-      .toEqual({ inside: true, overlaps: 0 })
-    await link.click({ trial: true })
+      .toEqual({ inside: true, overlaps: 0, small: 0 })
+    for (let i = 0; i < 4; i++) await links.nth(i).click({ trial: true })
   }
 })

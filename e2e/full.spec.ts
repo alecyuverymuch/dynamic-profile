@@ -1,29 +1,30 @@
 import { expect, test, type Page } from '@playwright/test'
-import { certifications, institutions, posts, projects, skills, summary } from '../src/content/resume'
+import { certifications, contact, institutions, posts, skills, summary } from '../src/content/resume'
 import { openHero } from './helpers'
 
 /**
  * The spec's success list, end to end: every tile click lands on its section, all resume
- * text is in the page and selectable with the 3D off, and nothing mentions GitHub.
+ * text is in the page and selectable with the 3D off, and the GitHub links lead where
+ * they should.
  */
 test.setTimeout(240_000)
 
-const SECTION_IDS = [...institutions.map(i => `section-${i.id}`), 'section-skills', 'section-certifications', 'section-projects', 'section-writing']
+const SECTION_IDS = [...institutions.map(i => `section-${i.id}`), 'section-skills', 'section-certifications', 'section-writing']
 
 /** Every string of resume copy the page renders from src/content/resume.ts. */
 function resumeText(): string[] {
   const out: string[] = [summary]
   for (const i of institutions) {
-    out.push(i.name, i.role, i.location, i.dates, ...i.bullets)
-    for (const e of i.engagements ?? []) {
-      out.push(e.title, ...e.bullets)
-      if (e.domain) out.push(e.domain)
+    out.push(i.name, i.role, i.location, i.dates, 'Applied', ...i.applied)
+    for (const { lead, text, link } of i.paragraphs) {
+      out.push(text)
+      if (lead) out.push(lead)
+      if (link) out.push(link.label)
     }
   }
   for (const g of skills) out.push(g.label, ...g.items)
   for (const c of certifications) out.push(c.name, c.issuer, c.dates)
-  for (const p of projects) out.push(p.title, p.context, p.dates, p.description)
-  for (const p of posts) out.push(p.title)
+  for (const p of posts) out.push(p.title, p.date)
   return out
 }
 
@@ -79,12 +80,6 @@ test('a tall screen: the last tile lands at the end of the page, its heading in 
 test('with the 3D off, all resume text is in the page, readable and selectable', async ({ page }) => {
   await page.goto('/?tier=none')
   await expect(page.locator('#section-accenture')).toBeVisible()
-  // collapsed engagements keep their text in the page (find-in-page reaches it): open them to read it
-  const shards = page.locator('.engagement__shard')
-  for (let i = 0; i < (await shards.count()); i++) {
-    await shards.nth(i).click()
-    await expect(shards.nth(i)).toHaveAttribute('aria-expanded', 'true')
-  }
   const text = squash(await page.evaluate(() => document.body.innerText))
   const missing = resumeText().filter(s => !text.includes(squash(s)))
   expect(missing, 'resume strings missing from the page text').toEqual([])
@@ -114,14 +109,13 @@ test('with the 3D off, all resume text is in the page, readable and selectable',
 })
 
 for (const query of ['?still=1', '?tier=none']) {
-  test(`nothing in the page mentions GitHub (${query})`, async ({ page }) => {
+  test(`the GitHub links are in the hero, the footer and the CMU panel (${query})`, async ({ page }) => {
     if (query === '?tier=none') await page.goto('/' + query)
     else await openHero(page, query)
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-    const shards = page.locator('.engagement__shard')
-    for (let i = 0; i < (await shards.count()); i++) await shards.nth(i).evaluate((el: HTMLElement) => el.click())
-    expect(await page.content()).not.toMatch(/github/i)
-    expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/github/i)
+    await expect(page.locator('#hero').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', contact.github)
+    await expect(page.locator('footer').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', contact.github)
+    const project = institutions.find(i => i.id === 'cmu')!.paragraphs.find(p => p.link)!.link!
+    await expect(page.locator('#section-cmu').getByRole('link', { name: project.label })).toHaveAttribute('href', project.href)
   })
 }
 

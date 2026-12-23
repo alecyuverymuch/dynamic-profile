@@ -127,10 +127,13 @@ test('each tile docks in its own panel, one copy, and follows a resize', async (
   }
 })
 
-test('a docked tile moves with its panel when an engagement above it opens', async ({ page }) => {
+test('a docked tile moves with its panel when a panel above it grows', async ({ page }) => {
   await openHero(page, '?still=1')
   await topIntoView(page, 'troutwood')
-  await page.locator('#section-accenture .engagement__shard').first().evaluate((el: HTMLElement) => el.click())
+  await page.locator('#section-accenture').evaluate(el => {
+    const more = el.appendChild(document.createElement('div'))
+    more.style.height = '120px'
+  })
   await expect
     .poll(async () => {
       const t = await rectOf(page, '[data-icon=troutwood]')

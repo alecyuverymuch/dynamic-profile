@@ -17,12 +17,8 @@ test('screenshots of the resume sections', async ({ page }, info) => {
     timeout: 30_000,
   })
   await shot('sections')
-  await page.locator('.engagements').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
-  await shot('engagements')
-  await page.locator('.engagement__shard').first().click()
-  // and the next one holds keyboard focus, to see its ring
-  await page.keyboard.press('Tab')
-  await shot('expanded')
+  await page.locator('#section-accenture .institution__applied').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'end' }))
+  await shot('accenture-end')
   await page.locator('#section-jci').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
   await shot('lower')
 

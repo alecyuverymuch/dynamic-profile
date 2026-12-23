@@ -21,6 +21,11 @@ export function Footer() {
             <a href={PHONE_HREF}>{PHONE_TEXT}</a>
           </li>
           <li>
+            <a href={contact.github} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+          </li>
+          <li>
             <a href={contact.linkedin} target="_blank" rel="noopener noreferrer">
               LinkedIn
             </a>

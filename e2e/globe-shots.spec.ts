@@ -17,10 +17,9 @@ test('screenshot of the footer globe', async ({ page }, info) => {
   }))
   expect(Math.abs(box.ratio - 1)).toBeLessThan(0.08)
   expect(box.clipped).toBeLessThanOrEqual(0)
-  // the panels above the footer fade in as they enter the viewport; until they have, the
-  // shot shows empty ground where they are
-  for (const id of ['#section-projects', '#section-writing'])
-    await expect.poll(() => page.locator(id).evaluate(el => getComputedStyle(el).opacity), { timeout: 15_000 }).toBe('1')
+  // the panel above the footer fades in as it enters the viewport; until it has, the shot
+  // shows empty ground where it is. Writing is long enough to fill the view above the footer.
+  await expect.poll(() => page.locator('#section-writing').evaluate(el => getComputedStyle(el).opacity), { timeout: 15_000 }).toBe('1')
   const suffix = info.project.name === 'desktop' ? '' : '-mobile'
   await page.screenshot({ path: `e2e/shots/t11-footer${suffix}.png` })
 })

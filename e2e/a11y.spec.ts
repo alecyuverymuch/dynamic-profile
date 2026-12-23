@@ -50,32 +50,34 @@ test('one h1, and a heading for every section', async ({ page }) => {
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.locator('h1')).toHaveText('Alec Yu')
   for (const { id, name } of institutions) await expect(page.locator(`#section-${id} h2`)).toHaveText(name)
-  for (const id of ['skills', 'certifications', 'projects', 'writing']) await expect(page.locator(`#section-${id} h2`)).toHaveCount(1)
+  for (const id of ['skills', 'certifications', 'writing']) await expect(page.locator(`#section-${id} h2`)).toHaveCount(1)
 })
 
 test('Tab order: the ring tiles in ring order, then the section content', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'keyboard order; one project is enough')
   await openHero(page, '?still=1')
   const order: string[] = []
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press('Tab')
     order.push(
       await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null
         if (!el) return ''
         if (el.dataset.icon) return `tile:${el.dataset.icon}`
-        if (el.closest('.hero')) return `hero:${el.textContent?.trim()}`
+        if (el.closest('.hero')) return `hero:${el.getAttribute('aria-label') ?? el.textContent?.trim()}`
         const section = el.closest('section')
         return section ? `section:${section.id}` : `other:${el.tagName}`
       }),
     )
   }
+  // the summary's links first: the PDF, then the three profiles
+  expect(order.slice(0, 4)).toEqual(['hero:Download resume (PDF)', 'hero:GitHub', 'hero:LinkedIn', 'hero:Medium'])
   const tiles = order.filter(o => o.startsWith('tile:'))
   expect(tiles).toEqual(institutions.map(i => `tile:${i.id}`))
   // nothing of the sections comes before the last tile, and the first stop after it is in a section
   const lastTile = order.lastIndexOf(`tile:${institutions[4].id}`)
   expect(order.slice(0, lastTile).some(o => o.startsWith('section:'))).toBe(false)
-  expect(order[lastTile + 1]).toMatch(/^section:section-accenture$/)
+  expect(order[lastTile + 1]).toMatch(/^section:section-cmu$/)
 })
 
 test('focus rings show on the dark ground', async ({ page }, info) => {
@@ -90,7 +92,7 @@ test('focus rings show on the dark ground', async ({ page }, info) => {
   }
   // focus() from script counts as keyboard focus for :focus-visible on these elements
   await page.keyboard.press('Tab')
-  for (const selector of ['[data-icon]', '.download-button', '.sections a', '.site-footer li a']) {
+  for (const selector of ['[data-icon]', '.download-button', '.social-links a', '.sections a', '.site-footer li a']) {
     const r = await ring(selector)
     expect(r.style, selector).not.toBe('none')
     expect(r.width, selector).toBeGreaterThanOrEqual(2)

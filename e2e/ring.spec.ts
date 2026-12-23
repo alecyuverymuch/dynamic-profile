@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { institutions } from '../src/content/resume'
+import { contact, institutions } from '../src/content/resume'
 import { heroPixels } from '../src/scene/layout'
 import { openHero } from './helpers'
 
@@ -150,7 +150,12 @@ test('no WebGL: the tiles are a static row under the still image and still work'
   await expect(page.locator('[data-hero-summary]')).toBeVisible()
 })
 
-test('nothing in the page mentions GitHub', async ({ page }) => {
+test('the hero leads to GitHub, LinkedIn and Medium', async ({ page }) => {
   await openHero(page, '?still=1')
-  expect(await page.content()).not.toMatch(/github/i)
+  for (const [name, href] of [
+    ['GitHub', contact.github],
+    ['LinkedIn', contact.linkedin],
+    ['Medium', contact.medium],
+  ])
+    await expect(page.locator('#hero').getByRole('link', { name })).toHaveAttribute('href', href)
 })

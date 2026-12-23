@@ -1,11 +1,10 @@
 export type InstitutionId = 'accenture' | 'troutwood' | 'jci' | 'cmu' | 'uw'
 
-export interface Engagement {
-  id: string
-  title: string
-  kind: 'client' | 'internal'
-  domain?: string
-  bullets: string[]
+export interface Paragraph {
+  /** Short bold lead-in, run into the paragraph. */
+  lead?: string
+  text: string
+  link?: { label: string; href: string }
 }
 
 export interface Institution {
@@ -15,8 +14,9 @@ export interface Institution {
   role: string
   location: string
   dates: string
-  bullets: string[]
-  engagements?: Engagement[]
+  paragraphs: Paragraph[]
+  /** Skills applied in this role, shown as a quiet line under the paragraphs. */
+  applied: string[]
   logo: string
 }
 
@@ -31,15 +31,9 @@ export interface Certification {
   dates: string
 }
 
-export interface Project {
-  title: string
-  context: string
-  dates: string
-  description: string
-}
-
 export interface Post {
   title: string
+  date: string
   url: string
 }
 
@@ -48,5 +42,6 @@ export interface Contact {
   email: string
   linkedin: string
   medium: string
+  github: string
   resumePdf: string
 }

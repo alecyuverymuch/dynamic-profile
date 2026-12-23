@@ -97,7 +97,7 @@ test('the WebGL probe succeeds but the real context cannot be made: the resume s
   expect(await page.evaluate(() => (window as unknown as { __refused?: boolean }).__refused)).toBe(true)
   for (const institution of institutions) {
     await expect(page.getByRole('heading', { name: institution.name, exact: true })).toBeVisible()
-    await expect(page.locator('body')).toContainText(institution.bullets[0])
+    await expect(page.locator('body')).toContainText(institution.paragraphs[0].text)
   }
   await expect(page.locator('main')).toHaveAttribute('data-reveal', 'static')
   const first = page.locator('.section-panel').first()
@@ -119,9 +119,9 @@ test('?tier=none: the resume is all there as text, and can be read', async ({ pa
   await page.goto(SITE + '?tier=none')
   await expectStillImage(page)
   const body = page.locator('body')
-  for (const institution of institutions) await expect(body).toContainText(institution.bullets[0])
-  // an engagement's detail too, though it is closed
-  await expect(body).toContainText(institutions[0].engagements![0].bullets[0])
+  for (const institution of institutions) await expect(body).toContainText(institution.paragraphs[0].text)
+  // the last paragraph of the longest panel too
+  await expect(body).toContainText(institutions[0].paragraphs.at(-1)!.text)
   const first = page.locator('.section-panel').first()
   expect(await first.evaluate(el => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents])).toEqual(['1', 'auto'])
 })

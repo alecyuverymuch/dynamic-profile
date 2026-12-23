@@ -13,7 +13,7 @@ test('screenshots of the hero link, the extras and the footer', async ({ page },
     await page.locator('#section-skills').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
     await expect.poll(() => page.locator('#section-skills').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
     await shot(`${prefix}extras`)
-    await page.locator('#section-projects').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+    await page.locator('#section-certifications').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
     await shot(`${prefix}extras-lower`)
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
     await expect.poll(() => page.locator('#section-writing').evaluate(el => getComputedStyle(el).opacity)).toBe('1')

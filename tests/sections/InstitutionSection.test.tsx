@@ -40,23 +40,48 @@ describe('InstitutionSection', () => {
     }
   })
 
-  it('puts every bullet in the DOM as text', () => {
-    institutions.forEach(i => {
-      i.bullets.forEach(b => expect(screen.getAllByText(b, { exact: false }).length).toBeGreaterThan(0))
-      i.engagements?.forEach(e =>
-        e.bullets.forEach(b => expect(section(i.id).textContent).toContain(b)),
-      )
-    })
+  it('renders each paragraph as its own <p>, in order, with the lead run into it', () => {
+    for (const { id, paragraphs } of institutions) {
+      const rendered = [...section(id).querySelectorAll('.institution__prose p')]
+      expect(rendered).toHaveLength(paragraphs.length)
+      paragraphs.forEach(({ lead, text, link }, n) => {
+        const p = rendered[n]
+        const whole = [lead, text, link?.label].filter(Boolean).join(' ')
+        expect(p.textContent).toBe(whole)
+        if (lead) {
+          expect(p.firstElementChild?.tagName).toBe('STRONG')
+          expect(p.firstElementChild).toHaveTextContent(lead)
+        } else expect(p.querySelector('strong')).toBeNull()
+      })
+    }
+    // no bullets for the prose, and no heading of a lead's own
+    expect(document.querySelectorAll('.institution__prose li')).toHaveLength(0)
+    expect(document.querySelectorAll('h3')).toHaveLength(0)
   })
 
-  it('accenture shows 10 engagement buttons collapsed', () => {
-    const buttons = within(section('accenture')).getAllByRole('button')
-    expect(buttons).toHaveLength(10)
-    buttons.forEach(b => expect(b).toHaveAttribute('aria-expanded', 'false'))
+  it('links a paragraph that has one, after its text, in a new tab', () => {
+    const expected = institutions.find(i => i.id === 'cmu')!.paragraphs.find(p => p.link)!.link!
+    const link = within(section('cmu')).getByRole('link', { name: expected.label })
+    expect(link).toHaveAttribute('href', expected.href)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link.parentElement?.tagName).toBe('P')
+    expect(link.parentElement?.lastElementChild).toBe(link)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
   })
 
-  it('non-accenture sections have no engagement buttons', () => {
-    for (const { id } of institutions.slice(1)) expect(within(section(id)).queryAllByRole('button')).toHaveLength(0)
+  it('ends each panel with one labelled line of applied skills', () => {
+    for (const { id, applied } of institutions) {
+      const line = section(id).querySelector('.institution__applied') as HTMLElement
+      expect(section(id).lastElementChild).toBe(line)
+      expect(within(line).getByText('Applied')).toBeInTheDocument()
+      const list = within(line).getByRole('list', { name: 'Applied' })
+      expect(within(list).getAllByRole('listitem').map(li => li.textContent)).toEqual(applied)
+    }
+  })
+
+  it('has no buttons: nothing in a panel opens or closes', () => {
+    for (const { id } of institutions) expect(within(section(id)).queryAllByRole('button')).toHaveLength(0)
   })
 
   it('each section has an empty data-dock anchor', () => {
@@ -66,9 +91,5 @@ describe('InstitutionSection', () => {
       expect(dock).toHaveAttribute('aria-hidden', 'true')
     }
     expect(document.querySelectorAll('[data-dock]')).toHaveLength(5)
-  })
-
-  it('mentions no code host', () => {
-    expect(document.body.innerHTML).not.toMatch(/github/i)
   })
 })

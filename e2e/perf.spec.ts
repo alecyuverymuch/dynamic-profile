@@ -152,10 +152,8 @@ test('no request leaves the site', async ({ page }) => {
   await page.waitForFunction(() => window.__ready === true || window.__store?.getState().tier === 'none', undefined, {
     timeout: 90_000,
   })
-  // the whole page: every panel shown, every engagement opened, the footer and its globe
+  // the whole page: every panel shown, the footer and its globe
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-  const shards = page.locator('.engagement__shard')
-  for (let i = 0; i < (await shards.count()); i++) await shards.nth(i).evaluate((el: HTMLElement) => el.click())
   await page.waitForTimeout(1500)
   await page.goto('/?tier=none')
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))

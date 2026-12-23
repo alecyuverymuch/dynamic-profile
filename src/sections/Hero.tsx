@@ -5,6 +5,7 @@ import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
 import { DownloadButton } from '../ui/DownloadButton'
+import { SocialLinks } from '../ui/SocialLinks'
 import { revealMode } from '../scroll/useScrollTimeline'
 import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from './fallbackStill'
 
@@ -41,11 +42,11 @@ function useElementSize(): [(el: HTMLElement | null) => void, Size | null] {
 }
 
 /**
- * Where the summary line and the download link go: under the name, starting at its left
+ * Where the summary line, the download link and the social links go: under the name, starting at its left
  * edge, and below anything the name can cover when the pane tilts. Beside the ring the
- * layout leaves room for one row, so the link follows the line, and the two may run on
+ * layout leaves room for one row, so the links follow the line, and the row may run on
  * past the name, below the ring. Under the ring the line wraps within the name's width and
- * the link goes below it.
+ * the links go below it.
  */
 function introPlacement(at: HeroPixels, stage: Size) {
   const fontSize = Math.min(19, Math.max(14, at.tileSize * 0.215))
@@ -53,8 +54,8 @@ function introPlacement(at: HeroPixels, stage: Size) {
   const room = stage.width - left - 16
   const beside = at.name.right < at.impact.x - at.ringRadius
   const nameWidth = at.name.right - left
-  // about the width of the line on one row, plus the link and the gap before it
-  const width = beside ? Math.max(nameWidth, fontSize * 40 + 240) : Math.max(nameWidth, 280)
+  // about the width of the line on one row, plus the link, the social marks and the gaps
+  const width = beside ? Math.max(nameWidth, fontSize * 40 + 370) : Math.max(nameWidth, 340)
   return {
     className: beside ? 'hero__intro hero__intro--placed hero__intro--row' : 'hero__intro hero__intro--placed',
     style: { left, top: at.nameReach.bottom + 8, width: Math.min(room, width), fontSize },
@@ -63,7 +64,7 @@ function introPlacement(at: HeroPixels, stage: Size) {
 
 /**
  * The first screen: the name (drawn by the glass scene, or part of the still image), the
- * summary line and the download link under it, and the five institution tiles. On the `high` and `low` tiers the
+ * summary line, the download link and the social links under it, and the five institution tiles. On the `high` and `low` tiers the
  * tiles ring the impact point, in a layer that covers exactly the canvas's box; on the
  * `none` tier they are a static row under the still image.
  *
@@ -126,7 +127,10 @@ export function Hero() {
                 <p className="hero__summary" data-hero-summary>
                   {summary}
                 </p>
-                <DownloadButton />
+                <div className="hero__actions">
+                  <DownloadButton />
+                  <SocialLinks />
+                </div>
               </div>
             )}
           </div>
@@ -139,7 +143,10 @@ export function Hero() {
             <p className="hero__summary" data-hero-summary>
               {summary}
             </p>
-            <DownloadButton />
+            <div className="hero__actions">
+              <DownloadButton />
+              <SocialLinks />
+            </div>
           </div>
           <IconRing mode={mode} />
         </div>

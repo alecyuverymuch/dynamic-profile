@@ -4,8 +4,7 @@ import { openHero } from './helpers'
 
 test.setTimeout(180_000)
 
-const [accenture] = institutions
-const shard = (page: Page) => page.locator('.engagement__shard').first()
+const prose = (page: Page) => page.locator('#section-accenture .institution__prose p').first()
 
 /** Whether the pointer, at the middle of the element's top strip, reaches the element or something in it. */
 const hittable = (page: Page, selector: string) =>
@@ -21,7 +20,7 @@ const scrollHero = (page: Page, fraction: number) =>
     window.scrollTo({ top: Math.round(f * document.getElementById('hero')!.offsetHeight), behavior: 'instant' })
   }, fraction)
 
-const pointerEvents = (page: Page) => shard(page).evaluate(el => getComputedStyle(el).pointerEvents)
+const pointerEvents = (page: Page) => prose(page).evaluate(el => getComputedStyle(el).pointerEvents)
 
 test('a panel the glass still hides takes no pointer input', async ({ page }) => {
   await openHero(page, '?still=1')
@@ -41,51 +40,46 @@ test('a panel the glass still hides takes no pointer input', async ({ page }) =>
   await expect.poll(() => pointerEvents(page)).toBe('none')
 })
 
-test('the keyboard reaches an engagement from the top of the page, and opens it', async ({ page }) => {
+test('the keyboard reaches a link in a panel from the top of the page, and the panel shows', async ({ page }) => {
   await openHero(page, '?still=1')
-  for (let i = 0; i < 8; i++) {
+  const link = page.locator('#section-cmu .institution__prose a')
+  for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab')
-    if (await shard(page).evaluate(el => el === document.activeElement)) break
+    if (await link.evaluate(el => el === document.activeElement)) break
   }
-  await expect(shard(page)).toBeFocused()
-  await expect(shard(page)).toBeInViewport()
+  await expect(link).toBeFocused()
+  await expect(link).toBeInViewport()
   await expect
-    .poll(() => page.locator('#section-accenture').evaluate(el => getComputedStyle(el).opacity), { timeout: 15_000 })
+    .poll(() => page.locator('#section-cmu').evaluate(el => getComputedStyle(el).opacity), { timeout: 15_000 })
     .toBe('1')
-  await page.keyboard.press('Enter')
-  await expect(shard(page)).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByText(accenture.engagements![0].bullets[0])).toBeVisible()
-  await page.keyboard.press('Space')
-  await expect(shard(page)).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('closed detail takes no room, and find-in-page can open it', async ({ page }) => {
+test('every paragraph is on the page in full: a readable measure, nothing cut off', async ({ page }, info) => {
   await openHero(page, '?still=1')
-  const detail = page.locator('.engagement__detail').first()
-  await expect(detail).toHaveAttribute('hidden', 'until-found')
-  expect(await detail.evaluate(el => el.getBoundingClientRect().height)).toBe(0)
-  // what the browser does when a find matches inside
-  await detail.evaluate(el => {
-    el.dispatchEvent(new Event('beforematch'))
-    el.removeAttribute('hidden')
-  })
-  await expect(shard(page)).toHaveAttribute('aria-expanded', 'true')
-})
-
-test('the engagements are all one size, with no text cut off', async ({ page }, info) => {
-  await openHero(page, '?still=1')
-  const widths = info.project.name === 'desktop' ? [1440, 768, 320] : [page.viewportSize()!.width]
+  const widths = info.project.name === 'desktop' ? [1440, 768, 390, 320] : [page.viewportSize()!.width]
   for (const width of widths) {
     await page.setViewportSize({ width, height: page.viewportSize()!.height })
-    const sizes = await page.locator('.engagement__shard').evaluateAll(els =>
-      els.map(el => ({
-        size: `${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`,
-        cut: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
-      })),
+    const found = await page.locator('.institution__prose p').evaluateAll(els =>
+      els.map(el => {
+        const r = el.getBoundingClientRect()
+        const panel = el.closest('section')!.getBoundingClientRect()
+        // 68ch in the paragraph's own type
+        const probe = el.appendChild(document.createElement('span'))
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:68ch'
+        const measure = probe.getBoundingClientRect().width
+        probe.remove()
+        return {
+          text: el.textContent!,
+          wide: r.width > measure + 1,
+          cut: el.scrollHeight > el.clientHeight + 1 || r.left < panel.left || r.right > panel.right,
+        }
+      }),
     )
-    expect(sizes).toHaveLength(10)
-    expect(new Set(sizes.map(s => s.size)).size, `one size at ${width}`).toBe(1)
-    expect(sizes.filter(s => s.cut), `nothing cut at ${width}`).toEqual([])
+    expect(found.map(f => f.text)).toEqual(
+      institutions.flatMap(i => i.paragraphs.map(p => [p.lead, p.text, p.link?.label].filter(Boolean).join(' '))),
+    )
+    expect(found.filter(f => f.wide), `within the measure at ${width}`).toEqual([])
+    expect(found.filter(f => f.cut), `nothing cut at ${width}`).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   }
 })

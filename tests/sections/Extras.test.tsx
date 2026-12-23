@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { certifications, posts, projects, skills } from '../../src/content/resume'
+import { certifications, posts, skills } from '../../src/content/resume'
 import { Extras } from '../../src/sections/Extras'
 
 beforeEach(() => {
@@ -16,10 +16,9 @@ it('has the four headings in order, each naming a panel', () => {
   expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
     'Skills',
     'Certifications',
-    'Projects',
     'Writing',
   ])
-  for (const name of ['Skills', 'Certifications', 'Projects', 'Writing']) {
+  for (const name of ['Skills', 'Certifications', 'Writing']) {
     expect(panel(name)).toHaveClass('section-panel', 'glass-panel', 'extra')
   }
 })
@@ -31,22 +30,28 @@ it('lists every skill under its group', () => {
   }
 })
 
-it('shows two certifications and two projects in full', () => {
+it('shows two certifications in full', () => {
   expect(within(panel('Certifications')).getAllByRole('listitem')).toHaveLength(2)
   for (const c of certifications)
     for (const text of [c.name, c.issuer, c.dates])
       expect(within(panel('Certifications')).getByText(text)).toBeInTheDocument()
-  expect(within(panel('Projects')).getAllByRole('listitem')).toHaveLength(2)
-  for (const p of projects)
-    for (const text of [p.title, p.context, p.dates, p.description])
-      expect(within(panel('Projects')).getByText(text)).toBeInTheDocument()
 })
 
-it('links the three posts, in a new tab', () => {
-  const links = within(panel('Writing')).getAllByRole('link')
-  expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual(posts.map(p => [p.title, p.url]))
-  links.forEach(a => {
-    expect(a).toHaveAttribute('target', '_blank')
-    expect(a).toHaveAttribute('rel', 'noopener noreferrer')
+it('has no Projects block: projects are told in the education paragraphs', () => {
+  expect(screen.queryByRole('heading', { name: /projects/i })).toBeNull()
+  expect(document.getElementById('section-projects')).toBeNull()
+})
+
+it('lists all nine posts newest first, each with its date, linking in a new tab', () => {
+  const items = within(panel('Writing')).getAllByRole('listitem')
+  expect(items).toHaveLength(9)
+  items.forEach((item, n) => {
+    const link = within(item).getByRole('link', { name: posts[n].title })
+    expect(link).toHaveAttribute('href', posts[n].url)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(item).getByText(posts[n].date)).toBeInTheDocument()
   })
+  const months = items.map((_, n) => Date.parse(`1 ${posts[n].date}`))
+  expect(months).toEqual([...months].sort((a, b) => b - a))
 })

@@ -16,6 +16,7 @@ describe('index.html', () => {
     expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([
       `mailto:${contact.email}`,
       `tel:${contact.phone.replace(/[^+\d]/g, '')}`,
+      contact.github,
       contact.linkedin,
       contact.medium,
       contact.resumePdf,
@@ -28,9 +29,5 @@ describe('index.html', () => {
     expect(meta('property="og:type"')).toBe('website')
     expect(meta('name="twitter:card"')).toBe('summary')
     expect(page.querySelector('meta[property="og:image"], meta[property="og:url"]')).toBeNull()
-  })
-
-  it('does not mention GitHub', () => {
-    expect(source).not.toMatch(/github/i)
   })
 })

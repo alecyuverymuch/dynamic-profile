@@ -54,6 +54,7 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('paragraph')).toHaveText(summary)
     await expect(page.getByRole('paragraph')).toBeVisible()
     for (const [name, href] of [
+      ['GitHub', contact.github],
       ['LinkedIn', contact.linkedin],
       ['Medium', contact.medium],
       ['Resume (PDF)', contact.resumePdf],

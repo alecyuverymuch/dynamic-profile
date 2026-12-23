@@ -146,7 +146,7 @@ html {
   color: #dfe7e4;
 }
 
-/* The summary line with the download link under it. */
+/* The summary line with the download link and social marks under it. */
 .hero__intro {
   display: flex;
   flex-direction: column;
@@ -168,10 +168,6 @@ html {
   flex-direction: row;
   align-items: center;
   gap: 20px;
-}
-
-.hero__intro--row .download-button {
-  flex: none;
 }
 
 .hero__intro--placed .hero__summary {
@@ -203,6 +199,61 @@ html {
 .download-button:focus-visible {
   outline: 2px solid #eef4f2;
   outline-offset: 3px;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero__intro--row .hero__actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+/* the narrowest phones: a tighter button, so the marks stay on its row */
+@media (max-width: 359px) {
+  .hero__actions .download-button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+
+/* Three marks in the page's pale grey-green: no boxes, brighter under the pointer. */
+.social-links {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social-links a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  color: #bccbc6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.social-links a:hover {
+  color: #fff;
+}
+
+.social-links a:focus-visible {
+  outline: 2px solid #eef4f2;
+  outline-offset: 1px;
+}
+
+.social-links svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  /* legible over a bright shard, like the summary's text */
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
 }
 
 /* Covers exactly the canvas's box; holds the icon ring. */
@@ -486,120 +537,58 @@ html {
   font-size: 15px;
 }
 
-.bullets {
-  margin: 0;
-  padding-left: 18px;
+/*
+ * The resume in prose, set under the heading's text column: a comfortable measure, and
+ * space enough between paragraphs to read as separate ones.
+ */
+.institution__prose,
+.institution__applied {
+  max-width: 68ch;
+  margin-left: calc(var(--dock) + clamp(14px, 2vw, 24px));
 }
 
-.bullets li + li {
-  margin-top: 8px;
-}
-
-.bullets li::marker {
-  color: #8fb3a6;
-}
-
-.institution__bullets {
-  max-width: 76ch;
+.institution__prose {
   margin-top: 24px;
 }
 
-/*
- * The engagements: one size and weight for all. An opened one grows downward in its own
- * column.
- */
-.engagements {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-  align-items: start;
-  gap: 12px;
-  margin-top: 32px;
+.institution__prose p {
+  margin: 0;
+  text-wrap: pretty;
 }
 
-/*
- * One engagement: a piece of glass cut to its own outline (--cut, from shardCut.ts). The
- * button's own background is the edge; the dark face lies just inside it.
- */
-.engagement__shard {
-  position: relative;
-  isolation: isolate;
+.institution__prose p + p {
+  margin-top: 1.1em;
+}
+
+.institution__prose strong {
+  font-weight: 700;
+  color: #fff;
+}
+
+/* the skills applied: one quiet run of words, spaced rather than boxed */
+.institution__applied {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  box-sizing: border-box;
-  width: 100%;
-  height: 7.25rem;
-  padding: 14px 48px 14px 22px;
-  border: 0;
-  background: rgba(200, 230, 220, 0.6);
-  clip-path: var(--cut);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.engagement__shard::before {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  z-index: -1;
-  background:
-    linear-gradient(118deg, transparent 0 58%, rgba(200, 230, 220, 0.06) 58% 70%, transparent 70%),
-    #0c1313;
-  clip-path: var(--cut);
-}
-
-/* the mark at the right: a plus, a minus once open */
-.engagement__shard::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 22px;
-  width: 12px;
-  height: 12px;
-  translate: 0 -50%;
-  background:
-    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
-    linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
-}
-
-.engagement__shard[aria-expanded='true']::after {
-  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat;
-}
-
-.engagement__shard:hover,
-.engagement__shard[aria-expanded='true'] {
-  background: #e2f8f0;
-}
-
-/* an outline would be cut away with the corners: the edge itself thickens instead */
-.engagement__shard:focus-visible {
-  outline: none;
-  background: #fff;
-}
-
-.engagement__shard:focus-visible::before {
-  inset: 3px;
-}
-
-.engagement__title {
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.engagement__domain {
-  color: #bccbc6;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 24px;
+  color: #a9bcb4;
   font-size: 14px;
-  line-height: 1.3;
+  line-height: 1.6;
 }
 
-/* no box styles here: collapsed, the element keeps its box and must take up no room */
-.engagement__detail .bullets {
-  padding: 12px 8px 12px 24px;
-  font-size: 16px;
+.institution__applied > span {
+  flex: none;
+  font-weight: 600;
+  color: #dfe7e4;
+}
+
+.institution__applied ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /*
@@ -674,13 +663,16 @@ html {
   font-size: 15px;
 }
 
-.entries__text {
-  max-width: 76ch;
-  margin: 8px 0 0;
+.posts li + li {
+  margin-top: 12px;
 }
 
-.posts li + li {
-  margin-top: 10px;
+.posts__date {
+  display: block;
+  margin-top: 2px;
+  color: #a9bcb4;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .sections a,
@@ -768,6 +760,16 @@ html {
   .institution__header {
     padding-left: 0;
     padding-top: calc(var(--dock) + 14px);
+  }
+
+  .institution__prose,
+  .institution__applied {
+    margin-left: 0;
+  }
+
+  .institution__applied {
+    flex-direction: column;
+    gap: 4px;
   }
 
   .skills__group {
