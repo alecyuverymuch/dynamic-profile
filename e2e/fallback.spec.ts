@@ -37,7 +37,8 @@ test('no WebGL: the still image stands in and the canvas is never mounted', asyn
   await page.goto(SITE)
   await expectStillImage(page)
   expect(await page.evaluate(() => (window as unknown as { __canvasSeen?: boolean }).__canvasSeen)).not.toBe(true)
-  await page.screenshot({ path: 'e2e/shots/t4-none.png' })
+  // one file per project: both write this shot
+  await page.screenshot({ path: `e2e/shots/t4-none${test.info().project.name === 'mobile' ? '-mobile' : ''}.png` })
 })
 
 test('no WebGL on a phone held upright: the whole name shows, not a crop of it', async ({ page }) => {

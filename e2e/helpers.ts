@@ -16,6 +16,6 @@ declare global {
 
 /** Opens the hero and waits until the glass scene has loaded its model and drawn. */
 export async function openHero(page: Page, query = ''): Promise<void> {
-  await page.goto('http://localhost:5173/' + query)
+  await page.goto('/' + query)
   await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 })
 }

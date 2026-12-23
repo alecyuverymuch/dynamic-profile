@@ -17,7 +17,12 @@ test('hero renders its tier (high on desktop, low on a phone) and is stable when
 
 test('rest pose (pointer centred)', async ({ page }) => {
   await openHero(page, '?still=1')
-  await page.mouse.move(720, 450)
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width / 2, height / 2)
+  // centred pointer: the pane at its rest tilt, the name where the layout put it
+  await expect.poll(() => page.evaluate(() => window.__store.getState().pointer)).toEqual({ x: 0, y: 0 })
+  await expect.poll(() => page.evaluate(() => (window as { __pointerAtRest?: boolean }).__pointerAtRest)).toBe(true)
+  expect(await page.evaluate(() => window.__nameBox)).toBeTruthy()
   await page.waitForTimeout(SETTLE_MS)
   await page.screenshot({ path: 'e2e/shots/t3r1-rest.png' })
   await page.screenshot({ path: 'e2e/shots/t3r1-name-crop.png', clip: { x: 80, y: 200, width: 900, height: 560 } })
