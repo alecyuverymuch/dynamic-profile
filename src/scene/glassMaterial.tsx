@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode }
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { explodeShown } from './explodeShown'
-import { GlassContext } from './glassContext'
+import { GlassContext, type TileGlass, type TileMaps } from './glassContext'
 import { hoverLamp } from './hoverLamp'
 import { drawBend, drawEdgeBreakup, drawGrime, drawWaves } from './glassTextures'
 
@@ -76,6 +76,41 @@ const GLASS = {
 const GLASS_LOW = {
   face: { absorb: 0.1, curve: 1.2 },
   edge: { absorb: 0.45, curve: 1.25, smoothest: 0.1, glow: 0.55 },
+}
+
+/**
+ * The frosted icon tiles (GlassTiles): Alec's prototype (spike/tile-crack.ts), the darker
+ * second pass. Each tile has a material pair of its own, made by `makeTileGlass`.
+ *
+ * Face: frosted glass over the scene behind. Its roughness map carries the frost
+ * (CRACK.frost) everywhere and full roughness on the etched logo, which also glows a
+ * little (`glow`). The frost is a blur of the shared capture: each of `samples` reads is
+ * offset by a random point in a disc of `blur` times the tile's edge (in CSS pixels,
+ * converted per frame), scaled by the square root of the local roughness, so the logo is
+ * blurred about twice as far as the rest. `thickness` is in the tile's own half-widths
+ * (the shader multiplies it by the mesh's scale); `attenuationDistance` is in world units.
+ *
+ * Edge: the pane's own edge glass, clear and lit by the hover lamp.
+ *
+ * Low: no capture to blur. The face is a veil instead: a dark, rough diffuse coat that
+ * hides most of what is behind it (`cover`), with the same etched glow.
+ */
+const TILE_GLASS = {
+  face: {
+    color: '#a7bcb5',
+    ior: 1.5,
+    thickness: 0.5,
+    attenuationColor: '#b9e6d4',
+    attenuationDistance: 4.5,
+    glow: '#e9f4f0',
+    glowIntensity: 0.42,
+    specularIntensity: 1,
+    envMapIntensity: 1.6,
+    /** Share of the tile's edge. */
+    blur: 0.05,
+    samples: 8,
+  },
+  low: { color: '#0c1413', cover: 0.82, curve: 1.2 },
 }
 
 /**
@@ -198,6 +233,27 @@ function patchFace(material: THREE.Material, bend: THREE.Texture) {
   })
 }
 
+/**
+ * The tile frost: every read of the captured buffer is moved by a random point in a disc
+ * of `radius` (buffer UV) times the square root of the local roughness. Static per
+ * pixel, so a still frame is repeatable; the grain is the frost.
+ */
+function patchFrost(material: THREE.Material, radius: { value: THREE.Vector2 }) {
+  extendShader(material, `glass_tile_frost_${TILE_GLASS.face.samples}`, shader => {
+    shader.uniforms.frostRadius = radius
+    shader.fragmentShader = replaceOnce(
+      shader.fragmentShader,
+      'return texture2D(buffer, fragCoord.xy);',
+      `frostSeed += 1.0;
+      float frostAngle = 6.2831853 * rand(frostSeed * 7.0 + 0.5);
+      float frostReach = sqrt(rand(frostSeed * 7.0 + 3.5) * roughness);
+      return texture2D(buffer, fragCoord.xy + vec2(cos(frostAngle), sin(frostAngle)) * frostReach * frostRadius);`,
+      'tile frost',
+    )
+    shader.fragmentShader = `uniform vec2 frostRadius;\nfloat frostSeed = 0.0;\n` + shader.fragmentShader
+  })
+}
+
 /** Low tier: bends the encoded output, see GLASS_LOW `curve`. */
 function patchCurve(shader: Shader, curve: number) {
   shader.fragmentShader = replaceOnce(
@@ -278,8 +334,8 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
 }
 
 /** envMapIntensity only applies to a material's own envMap, not to scene.environment. */
-function followEnvironment(scene: THREE.Scene, materials: (THREE.Material | null)[]) {
-  for (const material of materials as THREE.MeshPhysicalMaterial[]) {
+function followEnvironment(scene: THREE.Scene, materials: Iterable<THREE.Material | null>) {
+  for (const material of materials as Iterable<THREE.MeshPhysicalMaterial | null>) {
     if (material && material.envMap !== scene.environment) {
       material.envMap = scene.environment
       material.needsUpdate = true
@@ -287,16 +343,58 @@ function followEnvironment(scene: THREE.Scene, materials: (THREE.Material | null
   }
 }
 
+type MakeTileGlass = (maps: TileMaps) => TileGlass
+
 type GlassSink = {
   onFace: (m: THREE.Material | null) => void
   onEdge: (m: THREE.Material | null) => void
+  onTiles: (make: MakeTileGlass | null) => void
+  /** See `GlassMaterials.captureHidden`. */
+  captureHidden: Set<THREE.Object3D>
+}
+
+/**
+ * Tracks the tile materials a maker has handed out, so the owner can keep their
+ * environment attached; a tile's `dispose` takes its pair out again.
+ */
+function tileGlassSet() {
+  const live = new Set<THREE.Material>()
+  const track = (face: THREE.MeshPhysicalMaterial, edge: THREE.MeshPhysicalMaterial, glass: Omit<TileGlass, 'face' | 'edge' | 'dispose'>): TileGlass => {
+    live.add(face)
+    live.add(edge)
+    return {
+      face,
+      edge,
+      ...glass,
+      dispose: () => {
+        live.delete(face)
+        live.delete(edge)
+        face.dispose()
+        edge.dispose()
+      },
+    }
+  }
+  return { live, track }
+}
+
+/** Low tier: scales the premultiplied output, so a tile fades whatever its blending. */
+function patchFade(shader: Shader, fade: { value: number }) {
+  shader.uniforms.tileFade = fade
+  shader.fragmentShader = replaceOnce(
+    shader.fragmentShader,
+    '#include <dithering_fragment>',
+    `#include <dithering_fragment>
+    gl_FragColor *= tileFade;`,
+    'tile fade',
+  )
+  shader.fragmentShader = 'uniform float tileFade;\n' + shader.fragmentShader
 }
 
 /**
  * The low tier's pair: two plain physical materials and three small textures. No render
  * target and no extra pass; the only per-frame work is keeping the environment attached.
  */
-function LowGlass({ onFace, onEdge }: GlassSink) {
+function LowGlass({ onFace, onEdge, onTiles }: GlassSink) {
   const glass = useMemo(() => {
     const textures = { grime: drawGrime(), waves: drawWaves(), breakup: drawEdgeBreakup() }
     // reflection + behind * (1 - absorb): alpha dims what is behind but not the reflection
@@ -324,33 +422,69 @@ function LowGlass({ onFace, onEdge }: GlassSink) {
       normalScale: new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness),
     })
     extendShader(face, 'glass_face_low', shader => patchCurve(shader, GLASS_LOW.face.curve))
-    const edge = new THREE.MeshPhysicalMaterial({
-      ...overlay,
-      name: 'glass_edge',
-      // One normal per facet. The model's edge normals swing from the face's to the
-      // fracture's across each strip; with only a reflection to show, and this model's
-      // long segments, that reads as a twisted rope.
-      flatShading: true,
-      opacity: GLASS_LOW.edge.absorb,
-      roughness: GLASS.edge.roughness,
-      ior: GLASS.edge.ior,
-      specularColor: GLASS.edge.color,
-      emissive: GLASS.edge.glow,
-      emissiveIntensity: GLASS.edge.glowIntensity * GLASS_LOW.edge.glow,
-      envMapIntensity: GLASS.edge.envMapIntensity,
-    })
+    const makeEdge = (name: string) =>
+      new THREE.MeshPhysicalMaterial({
+        ...overlay,
+        name,
+        // One normal per facet. The model's edge normals swing from the face's to the
+        // fracture's across each strip; with only a reflection to show, and this model's
+        // long segments, that reads as a twisted rope.
+        flatShading: true,
+        opacity: GLASS_LOW.edge.absorb,
+        roughness: GLASS.edge.roughness,
+        ior: GLASS.edge.ior,
+        specularColor: GLASS.edge.color,
+        emissive: GLASS.edge.glow,
+        emissiveIntensity: GLASS.edge.glowIntensity * GLASS_LOW.edge.glow,
+        envMapIntensity: GLASS.edge.envMapIntensity,
+      })
+    const edge = makeEdge('glass_edge')
     patchEdge(edge, textures.breakup, GLASS_LOW.edge)
-    return { textures, face, edge }
+
+    const tiles = tileGlassSet()
+    const makeTileGlass: MakeTileGlass = maps => {
+      const fade = { value: 1 }
+      const tileFace = new THREE.MeshPhysicalMaterial({
+        ...overlay,
+        name: 'glass_tile_frost',
+        // a veil: its own dim light, plus what is behind it, mostly hidden
+        color: TILE_GLASS.low.color,
+        opacity: TILE_GLASS.low.cover,
+        roughness: 1,
+        roughnessMap: maps.roughness,
+        ior: TILE_GLASS.face.ior,
+        specularIntensity: TILE_GLASS.face.specularIntensity,
+        specularColor: GLASS.face.color,
+        envMapIntensity: TILE_GLASS.face.envMapIntensity,
+        emissive: TILE_GLASS.face.glow,
+        emissiveMap: maps.glow,
+        emissiveIntensity: TILE_GLASS.face.glowIntensity,
+      })
+      extendShader(tileFace, 'glass_tile_frost_low', shader => {
+        patchCurve(shader, TILE_GLASS.low.curve)
+        patchFade(shader, fade)
+      })
+      const tileEdge = makeEdge('glass_tile_edge')
+      patchEdge(tileEdge, textures.breakup, GLASS_LOW.edge)
+      extendShader(tileEdge, 'glass_tile_edge_low', shader => patchFade(shader, fade))
+      return tiles.track(tileFace, tileEdge, {
+        setFade: f => void (fade.value = f),
+        setSize: () => {},
+      })
+    }
+    return { textures, face, edge, tiles, makeTileGlass }
   }, [])
 
   useEffect(() => {
     onFace(glass.face)
     onEdge(glass.edge)
+    onTiles(glass.makeTileGlass)
     return () => {
       onFace(null)
       onEdge(null)
+      onTiles(null)
     }
-  }, [glass, onFace, onEdge])
+  }, [glass, onFace, onEdge, onTiles])
   useEffect(
     () => () => {
       glass.face.dispose()
@@ -362,6 +496,7 @@ function LowGlass({ onFace, onEdge }: GlassSink) {
 
   useFrame(({ scene }) => {
     followEnvironment(scene, [glass.face, glass.edge])
+    followEnvironment(scene, glass.tiles.live)
     const f = inFlight(explodeShown.value)
     flight.amount.value = f
     glass.face.normalScale.setScalar(GLASS.face.waviness * (1 - f))
@@ -376,6 +511,18 @@ function setBend(face: THREE.Material, value: number) {
   ;(face as THREE.Material & { distortion: number }).distortion = value
 }
 
+/** A material built by drei's MeshTransmissionMaterial: its uniforms are properties. */
+type Transmissive = THREE.MeshPhysicalMaterial & {
+  buffer: THREE.Texture | null
+  distortion: number
+  temporalDistortion: number
+  chromaticAberration: number
+  anisotropicBlur: number
+}
+
+/** Visibility of each of `captureHidden` before the capture hid it; reused. */
+const wasVisible: boolean[] = []
+
 /** The high tier face's normal scale; one face material exists at a time. Eased out in flight. */
 const waviness = new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness)
 
@@ -384,7 +531,7 @@ const waviness = new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness)
  * the backing, name and dust per frame, and the two material instances. Rendered only on
  * the high tier, once, by <GlassCapture>.
  */
-function HighGlass({ onFace, onEdge }: GlassSink) {
+function HighGlass({ onFace, onEdge, onTiles, captureHidden }: GlassSink) {
   const size = useThree(s => s.size)
   const dpr = useThree(s => s.viewport.dpr)
   const scale = Math.min(dpr, BUFFER_MAX_DPR)
@@ -416,6 +563,69 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
     [onEdge, textures],
   )
 
+  // the tiles' pairs are more instances of drei's transmission material (taken from the
+  // face, as drei does not export the class), on the same buffer: no FBO, no pass of their own
+  const tiles = useMemo(() => tileGlassSet(), [])
+  const makeTileGlass = useMemo<MakeTileGlass | null>(() => {
+    if (!face || !edge) return null
+    const Transmission = face.constructor as new (samples: number, sampler: boolean) => Transmissive
+    const shared = (m: Transmissive) =>
+      Object.assign(m, {
+        buffer: behind.texture,
+        transparent: true,
+        premultipliedAlpha: true,
+        distortion: 0,
+        temporalDistortion: 0,
+        chromaticAberration: 0,
+        anisotropicBlur: 0,
+      })
+    return maps => {
+      const { face: f } = TILE_GLASS
+      const radius = { value: new THREE.Vector2() }
+      const tileFace = shared(new Transmission(f.samples, false))
+      Object.assign(tileFace, {
+        name: 'glass_tile_frost',
+        roughness: 1,
+        roughnessMap: maps.roughness,
+        ior: f.ior,
+        thickness: f.thickness,
+        attenuationColor: new THREE.Color(f.attenuationColor),
+        attenuationDistance: f.attenuationDistance,
+        specularIntensity: f.specularIntensity,
+        envMapIntensity: f.envMapIntensity,
+        emissiveMap: maps.glow,
+        emissiveIntensity: f.glowIntensity,
+      })
+      tileFace.color.set(f.color)
+      tileFace.emissive.set(f.glow)
+      patchFrost(tileFace, radius)
+
+      const tileEdge = shared(new Transmission(GLASS.edge.samples, false))
+      Object.assign(tileEdge, {
+        name: 'glass_tile_edge',
+        roughness: GLASS.edge.roughness,
+        ior: GLASS.edge.ior,
+        thickness: GLASS.edge.thickness,
+        emissiveIntensity: GLASS.edge.glowIntensity,
+        envMapIntensity: GLASS.edge.envMapIntensity,
+      })
+      tileEdge.color.set(GLASS.edge.color)
+      tileEdge.emissive.set(GLASS.edge.glow)
+      patchEdge(tileEdge, textures.breakup)
+
+      return tiles.track(tileFace, tileEdge, {
+        setFade: fade => {
+          tileFace.opacity = tileEdge.opacity = fade
+        },
+        setSize: (x, y) => void radius.value.set(x * f.blur, y * f.blur),
+      })
+    }
+  }, [face, edge, behind.texture, textures, tiles])
+  useEffect(() => {
+    onTiles(makeTileGlass)
+    return () => onTiles(null)
+  }, [makeTileGlass, onTiles])
+
   useEffect(() => {
     if (++captures > 1) console.error('GlassCapture: more than one capture pass is mounted')
     // never below zero, whatever order a hot update unmounts and remounts in
@@ -425,6 +635,7 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
   useFrame(({ gl, scene, camera }) => {
     if (!face || !edge) return
     followEnvironment(scene, [face, edge])
+    followEnvironment(scene, tiles.live)
     const f = inFlight(explodeShown.value)
     flight.amount.value = f
     flight.wedge.value = GLASS.face.wedge * (1 - f)
@@ -436,11 +647,21 @@ function HighGlass({ onFace, onEdge }: GlassSink) {
     // (No tone mapping to switch off: three applies it only when drawing to the screen.)
     // eslint-disable-next-line react/immutability
     face.visible = edge.visible = false
+    // and whatever else reads the buffer, or it would see itself
+    let i = 0
+    for (const object of captureHidden) {
+      wasVisible[i++] = object.visible
+      // eslint-disable-next-line react/immutability
+      object.visible = false
+    }
     gl.setRenderTarget(behind)
     gl.render(scene, camera)
     gl.setRenderTarget(null)
     // eslint-disable-next-line react/immutability
     face.visible = edge.visible = true
+    i = 0
+    // eslint-disable-next-line react/immutability
+    for (const object of captureHidden) object.visible = wasVisible[i++]
   }, -1)
 
   return (
@@ -502,11 +723,19 @@ export function GlassCapture({ children }: { children?: ReactNode }) {
   const tier = useStore(s => s.tier)
   const [face, setFace] = useState<THREE.Material | null>(null)
   const [edge, setEdge] = useState<THREE.Material | null>(null)
-  const shared = useMemo(() => ({ face, edge }), [face, edge])
+  // a setter stores a function as the state: wrap it, or React would call it
+  const [makeTileGlass, setMakeTileGlass] = useState<{ make: MakeTileGlass | null }>({ make: null })
+  const onTiles = useCallback((make: MakeTileGlass | null) => setMakeTileGlass({ make }), [])
+  const [captureHidden] = useState(() => new Set<THREE.Object3D>())
+  const shared = useMemo(
+    () => ({ face, edge, makeTileGlass: makeTileGlass.make, captureHidden }),
+    [face, edge, makeTileGlass, captureHidden],
+  )
+  const sink = { onFace: setFace, onEdge: setEdge, onTiles, captureHidden }
   return (
     <GlassContext.Provider value={shared}>
-      {tier === 'high' && <HighGlass onFace={setFace} onEdge={setEdge} />}
-      {tier === 'low' && <LowGlass onFace={setFace} onEdge={setEdge} />}
+      {tier === 'high' && <HighGlass {...sink} />}
+      {tier === 'low' && <LowGlass {...sink} />}
       {children}
     </GlassContext.Provider>
   )

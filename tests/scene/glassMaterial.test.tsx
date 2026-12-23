@@ -200,3 +200,33 @@ it('refuses to hand out materials outside the capture owner', () => {
     quiet.mockRestore()
   }
 })
+
+it('makes tile glass on the shared buffer, and hides registered objects from the capture', () => {
+  const seen: { make?: ReturnType<typeof useGlassMaterials>['makeTileGlass']; hidden?: Set<THREE.Object3D> } = {}
+  function Consumer() {
+    const got = useGlassMaterials('high')
+    seen.make = got.makeTileGlass
+    seen.hidden = got.captureHidden
+    return null
+  }
+  render(
+    <Capture>
+      <Consumer />
+    </Capture>,
+  )
+  expect(seen.make).toBeTypeOf('function')
+  const blank = new THREE.Texture()
+  const glass = seen.make!({ roughness: blank, glow: blank })
+  expect(glass.face).not.toBe(glass.edge)
+  // no FBO of its own
+  expect(gpu.targets).toHaveLength(1)
+
+  const tiles = new THREE.Group()
+  seen.hidden!.add(tiles)
+  const visibleDuringCapture: boolean[] = []
+  const gl = { toneMapping: THREE.ACESFilmicToneMapping, setRenderTarget: vi.fn(), render: vi.fn(() => visibleDuringCapture.push(tiles.visible)) }
+  for (const frame of gpu.frames) frame({ gl, scene: { environment: null }, camera: {}, clock: { elapsedTime: 0 } }, 1 / 60)
+  expect(visibleDuringCapture).toEqual([false])
+  expect(tiles.visible).toBe(true)
+  glass.dispose()
+})

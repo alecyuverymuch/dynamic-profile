@@ -83,6 +83,8 @@ export function Hero() {
   const [stageRef, stage] = useElementSize()
   const at = useMemo(() => stage && heroPixels(stage), [stage])
   const live = tier !== 'none'
+  // the 3D tiles have drawn: the HTML tiles on the ring and the arc hide their own glass
+  const glassTiles = useStore(s => s.glassTiles) && live
   const scrolls = live && !reducedMotion
   const gone = useStore(s => s.explode >= HERO_EXIT.stage[1]) && scrolls
   const mode = revealMode(tier, reducedMotion)
@@ -101,7 +103,11 @@ export function Hero() {
 
   return (
     // the page's banner landmark: the name, the summary and the way into each section
-    <header id="hero" className={scrolls ? 'hero hero--scroll' : 'hero'} data-tier={tier}>
+    <header
+      id="hero"
+      className={['hero', scrolls && 'hero--scroll', glassTiles && 'hero--glass-tiles'].filter(Boolean).join(' ')}
+      data-tier={tier}
+    >
       {!live && (
         // a portrait screen gets a still composed for portrait (ring above the name), so
         // the name is never cropped; see index.css

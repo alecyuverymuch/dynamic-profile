@@ -388,6 +388,23 @@ html {
   mask: center / contain no-repeat;
 }
 
+/*
+ * The 3D glass tiles have drawn (GlassTiles): a tile on the ring and a social link on the
+ * arc keep their box, clicks, focus and focus outline, but their glass and logo are the
+ * scene's. A tile in flight or docked is the HTML tile's own again.
+ */
+.hero--glass-tiles .icon-tile[data-dock-state='ring'],
+.hero--glass-tiles .social-links--arc .social-link {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.hero--glass-tiles .icon-tile[data-dock-state='ring'] .icon-tile__logo,
+.hero--glass-tiles .social-links--arc .social-link svg {
+  visibility: hidden;
+}
+
 /* The resume sections: above the canvas and the vignette. */
 .sections {
   position: relative;

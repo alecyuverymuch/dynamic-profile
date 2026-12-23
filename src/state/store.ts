@@ -10,11 +10,14 @@ interface State {
   pointer: { x: number; y: number }
   tier: Tier
   reducedMotion: boolean
+  /** The 3D glass tiles have drawn: the HTML tiles on the ring and the arc hide their own glass. */
+  glassTiles: boolean
   setExplode: (n: number) => void
   setHovered: (id: InstitutionId | null) => void
   setPointer: (x: number, y: number) => void
   setTier: (t: Tier) => void
   setReducedMotion: (b: boolean) => void
+  setGlassTiles: (b: boolean) => void
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -25,9 +28,11 @@ export const useStore = create<State>(set => ({
   pointer: { x: 0, y: 0 },
   tier: 'high',
   reducedMotion: false,
+  glassTiles: false,
   setExplode: n => set({ explode: clamp(n, 0, 1) }),
   setHovered: id => set({ hoveredId: id }),
   setPointer: (x, y) => set({ pointer: { x: clamp(x, -1, 1), y: clamp(y, -1, 1) } }),
   setTier: tier => set({ tier }),
   setReducedMotion: reducedMotion => set({ reducedMotion }),
+  setGlassTiles: glassTiles => set({ glassTiles }),
 }))

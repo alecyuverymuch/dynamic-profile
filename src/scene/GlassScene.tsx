@@ -8,7 +8,7 @@ import { Dust } from './Dust'
 import { Effects } from './Effects'
 import { explodeShown } from './explodeShown'
 import { GlassCapture } from './glassMaterial'
-import { HoverShards } from './HoverShards'
+import { GlassTiles } from './GlassTiles'
 import { CAMERA, heroLayout, IDLE_TILT, namePlacement, TILT } from './layout'
 import { Lighting } from './Lighting'
 import { NameType } from './NameType'
@@ -130,10 +130,8 @@ function Pane({ onCleared }: { onCleared: (cleared: boolean) => void }) {
           </Suspense>
           <Dust />
         </group>
-        {/* Outside the tilting group: the tiles are fixed on screen, and so is their border. */}
-        <Suspense fallback={null}>
-          <HoverShards />
-        </Suspense>
+        {/* Outside the tilting group: the tiles are fixed on screen. */}
+        <GlassTiles />
       </ShardsGuard>
     </>
   )
