@@ -3,7 +3,6 @@ import type {
   Contact,
   Institution,
   Post,
-  SkillGroup,
 } from './types'
 
 export const summary =
@@ -20,7 +19,7 @@ export const institutions: Institution[] = [
     logo: '/logos/accenture.svg',
     paragraphs: [
       {
-        text: "Alec leads engineering teams that design, build and ship agentic AI systems, both for Accenture's clients and for the firm's own reusable platforms. His teams have run as large as twelve engineers, and the work has helped win contracts worth more than $20M. On most engagements he owns the system from the first architecture sketch to deployment in the client's own cloud.",
+        text: "Alec leads engineering teams that design, build and ship agentic AI systems, both for Accenture's clients and for the firm's own reusable platforms. His teams have numbered in the tens of engineers, and the work has helped win contracts each worth tens of millions of dollars. On most engagements he owns the system from the first architecture sketch to deployment in the client's own cloud.",
       },
       {
         lead: 'Document intelligence in regulated industries.',
@@ -51,13 +50,18 @@ export const institutions: Institution[] = [
     logo: '/logos/troutwood.svg',
     paragraphs: [
       {
-        text: 'For Troutwood, a Pittsburgh fintech start-up, Alec led a five-person team that planned, designed and built Troutwood Pro, a personal-finance mobile app, starting from an empty repository. The app runs on React Native with a Python back end on AWS.',
+        text: 'Troutwood is a Pittsburgh fintech start-up whose mission is to give Gen Z an institutional-quality personal financial plan, the knowledge to use it, and the tools to become financially independent. Its app teaches financial literacy, runs Monte Carlo projections that show how likely a user is to reach a savings goal, and builds budgeting and saving plans around the result.',
       },
       {
-        text: 'He held three roles at once: technical lead on architecture and code, project manager running requirements, risk and quality assurance, and Scrum Master coaching the team to manage itself and keep delivering what the client needed.',
+        lead: 'Troutwood Pro.',
+        text: "As the year-long studio capstone of his Carnegie Mellon degree, Alec led a five-person team that built Troutwood Pro, the app's subscription tier, from an empty repository. The core of the work was moving the company's Excel-based financial model, written by asset-management veterans, into a serverless Python service on AWS that projects a user's balance sheet and net worth decades ahead and sweeps spare cash toward paying down high-interest debt or into long-term investments. The team designed the React Native app around that model: plain-language inputs for accounts, income and spending, a breakdown of finances by category, net-worth projections, and income-based budgeting.",
+      },
+      {
+        lead: 'How the team worked.',
+        text: 'Alec was team lead, project manager and product owner. He chose a three-phase Scrum process suited to a product built from nothing: requirements, architecture and backlog planning up front, sprints with regular reviews for the client in the middle, and deployment, system testing and handover documentation at the end. Alongside the code, he owned the work breakdown, risk and quality plans, and coached the team toward managing itself.',
       },
     ],
-    applied: ['React Native', 'Python', 'AWS', 'Software architecture', 'Scrum', 'Requirements engineering'],
+    applied: ['React Native', 'Python', 'AWS', 'Serverless', 'Docker', 'Software architecture', 'Scrum', 'Requirements engineering'],
   },
   {
     id: 'jci',
@@ -88,11 +92,11 @@ export const institutions: Institution[] = [
     logo: '/logos/cmu.svg',
     paragraphs: [
       {
-        text: "Carnegie Mellon's Master of Software Engineering paired how to build software with how to lead the people who build it. Alec studied software architecture, DevOps, quality assurance, requirements and agile methods alongside project management and negotiation, and took applied machine learning, deep learning, blockchains and quantum programming on the side.",
+        text: "Carnegie Mellon's Master of Software Engineering paired how to build software with how to lead the people who build it. Alec studied software architecture, DevOps, quality assurance, requirements and agile methods alongside project management and negotiation, and took applied machine learning, deep learning, blockchains and quantum programming on the side. His year-long studio capstone was Troutwood Pro, described above.",
       },
       {
         lead: 'Projects.',
-        text: 'For a blockchain course he wrote agent-based simulations in Python of proof-of-stake protocols to study how wealth concentrates among participants, then modelled protocol changes that counter it. In Note-zart he trained a TensorFlow sequence model on the Lakh MIDI dataset to generate music by predicting each next note from the sixty-four before it, and built a streaming layer that reads notes from a MIDI keyboard in real time.',
+        text: 'For a blockchain course he wrote agent-based simulations in Python of proof-of-stake protocols to study how wealth concentrates among participants, then modelled protocol changes that counter it. In Note-zart he trained a TensorFlow sequence model on a dataset of MIDI files to generate music by predicting each next note from the sixty-four before it, and built a streaming layer that reads notes from a MIDI keyboard in real time.',
         link: { label: 'Note-zart on GitHub', href: 'https://github.com/alecyuverymuch/note-zart' },
       },
     ],
@@ -119,48 +123,6 @@ export const institutions: Institution[] = [
   },
 ]
 
-export const skills: SkillGroup[] = [
-  {
-    label: 'AI / LLM',
-    items: [
-      'Agentic AI and multi-agent workflows',
-      'Golden-dataset regression evals',
-      'Guardrails (RBAC hooks, anti-jailbreak)',
-      'Context engineering',
-      'LangGraph',
-      'MCP',
-      'Claude Agent SDK',
-      'Claude skill and plugin development',
-      'Spec-driven development',
-      'Claude Code',
-      'Cursor',
-      'OpenAI and Anthropic models',
-      'Vector databases',
-      'Document ingestion pipelines',
-      'AI-based automated testing and validation',
-      'Synthetic data generation',
-    ],
-  },
-  { label: 'Languages', items: ['Python', 'TypeScript', 'Java', 'C#', 'C++', 'PowerShell', 'Bash'] },
-  {
-    label: 'Frameworks',
-    items: ['React', 'React Native', 'Angular', 'Django', 'Flask', 'FastAPI', 'Spring Boot', '.NET'],
-  },
-  { label: 'Cloud & Data', items: ['Azure', 'GCP', 'AWS', 'Snowflake', 'Databricks'] },
-  {
-    label: 'Practices',
-    items: [
-      'Software architecture',
-      'CI/CD and DevOps',
-      'Agile/Scrum',
-      'AI SDLC',
-      'Risk and security assessment',
-      'Client workshops and technical coaching',
-    ],
-  },
-  { label: 'Spoken languages', items: ['English (native)', 'Mandarin (conversational)'] },
-]
-
 export const certifications: Certification[] = [
   { name: 'Titanium AI Engineer', issuer: 'AI Aspire', dates: 'Jul 2026 - Jun 2027' },
   { name: 'Claude Certified Architect – Foundations', issuer: 'Anthropic', dates: 'Apr 2026 - Oct 2026' },
@@ -176,6 +138,8 @@ export const posts: Post[] = [
   { title: 'How AI Reshapes Cybersecurity', date: 'Jun 2026', url: 'https://medium.com/@alecyuverymuch/how-ai-reshapes-cybersecurity-03e87712a834' },
   { title: 'Agent Harnesses: The Magic Not in the Model', date: 'Jun 2026', url: 'https://medium.com/@alecyuverymuch/agent-harnesses-the-magic-not-in-the-model-38e2a2355ce4' },
   { title: 'AI-Assisted Coding: The New Abstraction Layer', date: 'Jun 2026', url: 'https://medium.com/@alecyuverymuch/ai-assisted-coding-the-new-abstraction-layer-5f6b247c556e' },
+  { title: 'Game Theory Optimizations', date: 'May 2017', url: "https://github.com/alecyuverymuch/GameTheoryOptimization2017/blob/main/The%20Prisoner's%20Dilemma%20Project.pdf" },
+  { title: 'Build Your Own Search Engine', date: 'Dec 2016', url: 'https://github.com/alecyuverymuch/byose/blob/master/document/MainFile.pdf' },
 ]
 
 export const contact: Contact = {

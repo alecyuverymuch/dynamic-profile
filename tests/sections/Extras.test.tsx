@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { certifications, posts, skills } from '../../src/content/resume'
+import { certifications, posts } from '../../src/content/resume'
 import { Extras } from '../../src/sections/Extras'
 
 beforeEach(() => {
@@ -12,22 +12,16 @@ afterEach(cleanup)
 
 const panel = (name: string) => screen.getByRole('region', { name })
 
-it('has the four headings in order, each naming a panel', () => {
-  expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
-    'Skills',
-    'Certifications',
-    'Writing',
-  ])
-  for (const name of ['Skills', 'Certifications', 'Writing']) {
+it('has the two headings in order, each naming a panel', () => {
+  expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Certifications', 'Writing'])
+  for (const name of ['Certifications', 'Writing']) {
     expect(panel(name)).toHaveClass('section-panel', 'glass-panel', 'extra')
   }
 })
 
-it('lists every skill under its group', () => {
-  for (const { label, items } of skills) {
-    expect(within(panel('Skills')).getByText(label)).toBeInTheDocument()
-    for (const item of items) expect(within(panel('Skills')).getByText(item)).toBeInTheDocument()
-  }
+it('has no Skills block: the skills are told in each panel\'s applied line', () => {
+  expect(screen.queryByRole('heading', { name: /skills/i })).toBeNull()
+  expect(document.getElementById('section-skills')).toBeNull()
 })
 
 it('shows two certifications in full', () => {
@@ -42,9 +36,9 @@ it('has no Projects block: projects are told in the education paragraphs', () =>
   expect(document.getElementById('section-projects')).toBeNull()
 })
 
-it('lists all nine posts newest first, each with its date, linking in a new tab', () => {
+it('lists every post newest first, each with its date, linking in a new tab', () => {
   const items = within(panel('Writing')).getAllByRole('listitem')
-  expect(items).toHaveLength(9)
+  expect(items).toHaveLength(posts.length)
   items.forEach((item, n) => {
     const link = within(item).getByRole('link', { name: posts[n].title })
     expect(link).toHaveAttribute('href', posts[n].url)

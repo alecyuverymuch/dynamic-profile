@@ -50,34 +50,38 @@ test('one h1, and a heading for every section', async ({ page }) => {
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.locator('h1')).toHaveText('Alec Yu')
   for (const { id, name } of institutions) await expect(page.locator(`#section-${id} h2`)).toHaveText(name)
-  for (const id of ['skills', 'certifications', 'writing']) await expect(page.locator(`#section-${id} h2`)).toHaveCount(1)
+  for (const id of ['certifications', 'writing']) await expect(page.locator(`#section-${id} h2`)).toHaveCount(1)
+  await expect(page.locator('#section-skills')).toHaveCount(0)
 })
 
-test('Tab order: the ring tiles in ring order, then the section content', async ({ page }, info) => {
+test('Tab order: the ring tiles in ring order, then the social tiles, then the section content', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'keyboard order; one project is enough')
   await openHero(page, '?still=1')
   const order: string[] = []
-  for (let i = 0; i < 14; i++) {
+  const rings: Record<string, string> = {}
+  for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab')
-    order.push(
-      await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement | null
-        if (!el) return ''
-        if (el.dataset.icon) return `tile:${el.dataset.icon}`
-        if (el.closest('.hero')) return `hero:${el.getAttribute('aria-label') ?? el.textContent?.trim()}`
-        const section = el.closest('section')
-        return section ? `section:${section.id}` : `other:${el.tagName}`
-      }),
-    )
+    const [stop, outline] = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null
+      if (!el) return ['', '']
+      const s = getComputedStyle(el)
+      const outline = `${s.outlineStyle} ${parseFloat(s.outlineWidth)}`
+      if (el.dataset.icon) return [`tile:${el.dataset.icon}`, outline]
+      if (el.closest('.hero')) return [`hero:${el.getAttribute('aria-label') ?? el.textContent?.trim()}`, outline]
+      const section = el.closest('section')
+      return [section ? `section:${section.id}` : `other:${el.tagName}`, outline]
+    })
+    order.push(stop)
+    rings[stop] = outline
   }
-  // the summary's links first: the PDF, then the three profiles
-  expect(order.slice(0, 4)).toEqual(['hero:Download resume (PDF)', 'hero:GitHub', 'hero:LinkedIn', 'hero:Medium'])
-  const tiles = order.filter(o => o.startsWith('tile:'))
-  expect(tiles).toEqual(institutions.map(i => `tile:${i.id}`))
-  // nothing of the sections comes before the last tile, and the first stop after it is in a section
-  const lastTile = order.lastIndexOf(`tile:${institutions[4].id}`)
-  expect(order.slice(0, lastTile).some(o => o.startsWith('section:'))).toBe(false)
-  expect(order[lastTile + 1]).toMatch(/^section:section-cmu$/)
+  // the hero's stops: the five tiles, then the three profiles on the outer arc, and no PDF
+  const ids = institutions.map(i => `tile:${i.id}`)
+  expect(order.slice(0, 8)).toEqual([...ids, 'hero:GitHub', 'hero:LinkedIn', 'hero:Medium'])
+  expect(order.some(o => /download|pdf/i.test(o))).toBe(false)
+  // the first stop after them is in a section
+  expect(order[8]).toMatch(/^section:section-cmu$/)
+  // a visible focus ring on the glass
+  for (const name of ['GitHub', 'LinkedIn', 'Medium']) expect(rings[`hero:${name}`]).toBe('solid 2')
 })
 
 test('focus rings show on the dark ground', async ({ page }, info) => {
@@ -92,7 +96,7 @@ test('focus rings show on the dark ground', async ({ page }, info) => {
   }
   // focus() from script counts as keyboard focus for :focus-visible on these elements
   await page.keyboard.press('Tab')
-  for (const selector of ['[data-icon]', '.download-button', '.social-links a', '.sections a', '.site-footer li a']) {
+  for (const selector of ['[data-icon]', '.social-link', '.download-button', '.sections a', '.site-footer li a']) {
     const r = await ring(selector)
     expect(r.style, selector).not.toBe('none')
     expect(r.width, selector).toBeGreaterThanOrEqual(2)

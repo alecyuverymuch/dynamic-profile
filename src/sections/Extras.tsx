@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { certifications, posts, skills } from '../content/resume'
+import { certifications, posts } from '../content/resume'
 import { GlassPanel } from '../ui/GlassPanel'
 
 /** A lighter panel than an institution's: no dock, a smaller heading. */
@@ -13,26 +13,10 @@ function Extra({ id, title, children }: { id: string; title: string; children: R
   )
 }
 
-/** What follows the five institutions: skills, certifications and writing. */
+/** What follows the five institutions: certifications and writing. */
 export function Extras() {
   return (
     <>
-      <Extra id="skills" title="Skills">
-        <dl className="skills">
-          {skills.map(({ label, items }) => (
-            <div key={label} className="skills__group">
-              <dt>{label}</dt>
-              <dd>
-                <ul>
-                  {items.map(item => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Extra>
       <Extra id="certifications" title="Certifications">
         <ul className="entries">
           {certifications.map(({ name, issuer, dates }) => (

@@ -110,6 +110,22 @@ test('keyboard focus forms the same border', async ({ page }, info) => {
   await expect.poll(async () => (await border(page))!.visible, { timeout: 5000 }).toBe(0)
 })
 
+test('a social link has a quiet hover of its own, and no shard border', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'needs a hovering pointer')
+  await openHero(page, '?still=1')
+  const link = page.locator('[data-social=github]')
+  const edge = () => link.evaluate(el => getComputedStyle(el).borderTopColor)
+  const before = await edge()
+  await link.hover()
+  await expect.poll(edge).toBe('rgb(255, 255, 255)')
+  expect(before).not.toBe('rgb(255, 255, 255)')
+  expect(await hoveredId(page)).toBe(null)
+  await page.waitForTimeout(500)
+  expect((await border(page))?.visible ?? 0).toBe(0)
+  await link.focus()
+  expect(await hoveredId(page)).toBe(null)
+})
+
 test('reduced motion: the border appears without animation', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one project is enough')
   await page.emulateMedia({ reducedMotion: 'reduce' })

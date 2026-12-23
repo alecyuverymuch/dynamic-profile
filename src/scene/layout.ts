@@ -25,6 +25,18 @@ export function toPixels(viewport: Size, [x, y]: Point): Point {
 export const RING = 15
 export const TILE = 7
 
+/**
+ * The gallery's outer layer: the three social links, square tiles like the institutions'
+ * (`tile`, a share of their edge), on an arc about the same centre, well outside the ring,
+ * so that the empty band between the two layers sets them apart as another kind of thing.
+ * The arc is centred straight down, its tiles `step` radians apart. Its radius is a
+ * multiple of the ring's: the first of `radii` that leaves the ring and the name their
+ * full size, else the one that costs them least. Even the smallest keeps the outer tiles
+ * below the lower ring tiles, so a ring tile leaving sideways for its panel passes under
+ * none of them.
+ */
+export const SOCIAL = { count: 3, tile: 0.8, step: (40 * Math.PI) / 180, radii: [2.05, 1.95, 1.85] }
+
 /** The name's plane lies this far behind the pane's origin, on the mirror. */
 export const NAME_Z = -2.4
 /** How much larger than it looks something at NAME_Z has to be drawn. */
@@ -55,6 +67,17 @@ export function ringPositions(count: number, radius: number): Point[] {
   })
 }
 
+/**
+ * `count` points on an arc of a circle about the origin, `step` radians apart, centred
+ * straight down and listed left to right as seen on screen (y up).
+ */
+export function arcPositions(count: number, radius: number, step: number = SOCIAL.step): Point[] {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i - (count - 1) / 2) * step
+    return [radius * Math.sin(angle), -radius * Math.cos(angle)]
+  })
+}
+
 type XY = { x: number; y: number }
 
 /**
@@ -79,6 +102,8 @@ export interface HeroLayout {
   /** Centre of the name's ink box as it appears at rest. */
   namePos: Point
   ringRadius: number
+  /** Radius of the social links' arc, about the impact. */
+  socialRadius: number
   /** Multiplies NAME_INK: the size the name appears at rest. */
   nameScale: number
   /** Edge of one square icon tile. */
@@ -146,14 +171,15 @@ export function namePlacement(layout: HeroLayout): { position: [number, number, 
 const EDGE = 3
 /** Space between the ring's tiles and the name. */
 const GAP = 2.5
+/** Space between the arc's tiles and the name at rest: as much as the ring's, since the pane's tilt moves the name towards them. */
+const ARC_GAP = 2.5
 /** The name never comes closer than this to the edge, even at full tilt. */
 const TILT_EDGE = 0.75
 /**
- * Room kept for the summary line and the download link, in CSS pixels, under the lowest
- * the name's ink ever reaches as the pane tilts: beside the ring, one row with the link
- * after the line; under it, three lines with the link below.
+ * Room kept for the summary line, in CSS pixels, under the lowest the name's ink ever
+ * reaches as the pane tilts: beside the ring, one row; under it, up to three lines.
  */
-const SUMMARY_ROOM = { beside: 56, stacked: 132 }
+const SUMMARY_ROOM = { beside: 46, stacked: 84 }
 /** The name is at most this share of the viewport's height. */
 const NAME_MAX_HEIGHT = 0.56
 /** Side by side: the share of spare width left outside the name and outside the ring, in order of preference. */
@@ -200,27 +226,91 @@ function settle(layout: HeroLayout, half: Size, floor: number, maxRight: number,
  *
  * Wide viewports: the name low on the left, the ring up on the right, side by side.
  * Narrow ones: the ring on top, to the right as far as it fits, the name under it across
- * the width. Whichever gives the larger name is used. On every viewport the name's ink
- * and all five tiles are inside the view, no tile touches the name, and the name stays
- * inside the view when the pane tilts as far as it can.
+ * the width. Whichever gives the larger name is used. The social arc lies under the ring,
+ * as wide as it can be without costing the name or the ring much (see SOCIAL). On every
+ * viewport the name's ink, all five tiles and the arc are inside the view, no tile touches
+ * the name, and the name stays inside the view when the pane tilts as far as it can.
  */
 export function heroLayout(viewport: Size): HeroLayout {
+  const world = worldSize(viewport)
+  const ringOnly = layoutWith(viewport, null, 1)
+  const large = (layout: HeroLayout) =>
+    (NAME_INK.width * layout.nameScale) / world.width >= NAME_LARGE.width ||
+    (NAME_INK.height * layout.nameScale) / world.height >= NAME_LARGE.height
+  const good = (layout: HeroLayout) =>
+    large(layout) && layout.nameScale >= ringOnly.nameScale * 0.9 && layout.tileSize >= ringOnly.tileSize * 0.85
+  // the widest arc that costs the name and the ring nothing worth noticing; where none
+  // does, the arc closer in, and then the ring a little smaller
+  // failing that, the one that costs the name and the ring least, the worse of the two counted
+  const cost = (layout: HeroLayout) =>
+    Math.min(layout.nameScale / ringOnly.nameScale, layout.tileSize / ringOnly.tileSize)
+  let best: HeroLayout | null = null
+  for (const shrink of SHRINKS)
+    for (const ratio of SOCIAL.radii) {
+      const layout = layoutWith(viewport, ratio, shrink)
+      if (good(layout)) return layout
+      if (large(layout) && (!best || cost(layout) > cost(best))) best = layout
+    }
+  return best ?? layoutWith(viewport, SOCIAL.radii.at(-1)!, 1)
+}
+
+/** How far the ring may be shrunk below its fitted size to make room for the arc. */
+const SHRINKS = [1, 0.92]
+
+/**
+ * A name is large enough when it spans this share of the viewport's width or of its
+ * height: below that, the arc is drawn in closer to the ring.
+ */
+const NAME_LARGE = { width: 0.44, height: 0.4 }
+
+/**
+ * `heroLayout` with the social arc at `ratio` times the ring's radius (null: no arc, for
+ * comparison), and the ring at `shrink` times the size that fits.
+ */
+function layoutWith(viewport: Size, ratio: number | null, shrink: number): HeroLayout {
   const world = worldSize(viewport)
   const half = { width: world.width / 2, height: world.height / 2 }
   const unit = 1 / pixelsPerUnit(viewport)
   const edge = Math.min(EDGE, world.width * 0.06)
 
-  // the ring shrinks only if the viewport is narrower than the ring itself
-  const fit = Math.min(1, (world.width - 2 * edge) / (2 * (RING * SIN_72 + TILE / 2)))
+  // how far the ring and its arc reach from the impact, at scale k
+  const reach = (k: number) => {
+    const ringHalf = RING * k * SIN_72 + (TILE * k) / 2
+    const r = { ringHalf, halfWidth: ringHalf, up: RING * k + (TILE * k) / 2, down: RING * k * COS_36 + (TILE * k) / 2 }
+    if (ratio === null) return r
+    const [outer] = arcPositions(SOCIAL.count, RING * ratio * k)
+    const socialHalf = (TILE * SOCIAL.tile * k) / 2
+    return {
+      ...r,
+      halfWidth: Math.max(ringHalf, Math.abs(outer[0]) + socialHalf),
+      down: Math.max(r.down, RING * ratio * k + socialHalf),
+    }
+  }
+  // the ring shrinks only if the viewport is narrower than the ring and its arc
+  const fit = Math.min(1, (world.width - 2 * edge) / (2 * reach(1).halfWidth)) * shrink
   const ringRadius = RING * fit
   const tileSize = TILE * fit
-  const ring = {
-    halfWidth: ringRadius * SIN_72 + tileSize / 2,
-    up: ringRadius + tileSize / 2,
-    down: ringRadius * COS_36 + tileSize / 2,
-  }
+  const ring = reach(fit)
   const impactY = half.height - edge - ring.up
-  const base = { ringRadius, tileSize }
+  const base = { ringRadius, tileSize, socialRadius: ringRadius * (ratio ?? 0) }
+
+  /** The name's ink at rest, grown by GAP, clear of every social tile. */
+  const clearOfArc = (layout: HeroLayout) => {
+    if (ratio === null) return true
+    const w = (NAME_INK.width * layout.nameScale) / 2 + ARC_GAP
+    const h = (NAME_INK.height * layout.nameScale) / 2 + ARC_GAP
+    const t = (tileSize * SOCIAL.tile) / 2
+    return arcPositions(SOCIAL.count, base.socialRadius).every(([x, y]) => {
+      const cx = layout.impact[0] + x
+      const cy = layout.impact[1] + y
+      return (
+        cx + t <= layout.namePos[0] - w ||
+        cx - t >= layout.namePos[0] + w ||
+        cy + t <= layout.namePos[1] - h ||
+        cy - t >= layout.namePos[1] + h
+      )
+    })
+  }
 
   const beside = (): HeroLayout | null => {
     const floor = -half.height + SUMMARY_ROOM.beside * unit
@@ -228,15 +318,16 @@ export function heroLayout(viewport: Size): HeroLayout {
     for (let s = Math.min(1, (NAME_MAX_HEIGHT * world.height) / NAME_INK.height); s > 0.05; s *= 0.98) {
       const w = NAME_INK.width * s
       const h = NAME_INK.height * s
-      const spare = world.width - 2 * edge - w - GAP - 2 * ring.halfWidth
+      // the ring and its arc keep to the right edge; the name keeps clear of the ring's own tiles, and of the arc's
+      const spare = world.width - 2 * edge - w - GAP - ring.ringHalf - ring.halfWidth
       if (spare < 0) continue
       // spare width goes outside the name and the ring; less of it if the tilt needs the room
       for (const share of SPARE_SHARES) {
         const impact: Point = [ringRight - ring.halfWidth - spare * share, impactY]
         const left = -half.width + edge + spare * share
         const layout = { ...base, impact, namePos: [left + w / 2, floor + h / 2] as Point, nameScale: s }
-        const settled = settle(layout, half, floor, impact[0] - ring.halfWidth - GAP, half.height - edge)
-        if (settled) return settled
+        const settled = settle(layout, half, floor, impact[0] - ring.ringHalf - GAP, half.height - edge)
+        if (settled && clearOfArc(settled)) return settled
       }
     }
     return null
@@ -278,6 +369,12 @@ export interface HeroPixels {
   tileSize: number
   /** Tile centres, in institution order: the first on top, then clockwise. */
   tiles: { x: number; y: number }[]
+  /** Edge of one social tile, on the outer arc. */
+  socialSize: number
+  /** Radius of the outer arc. */
+  socialRadius: number
+  /** Social tile centres, left to right on the arc under the ring. */
+  socials: { x: number; y: number }[]
   /** The name's ink box at rest. */
   name: { left: number; top: number; right: number; bottom: number }
   /** Everything the name's ink can cover as the pane tilts. */
@@ -306,6 +403,9 @@ export function heroPixels(viewport: Size, count = 5): HeroPixels {
     ringRadius: layout.ringRadius * k,
     tileSize: layout.tileSize * k,
     tiles: ringPositions(count, layout.ringRadius).map(([dx, dy]) => ({ x: x + dx * k, y: y - dy * k })),
+    socialSize: layout.tileSize * SOCIAL.tile * k,
+    socialRadius: layout.socialRadius * k,
+    socials: arcPositions(SOCIAL.count, layout.socialRadius).map(([dx, dy]) => ({ x: x + dx * k, y: y - dy * k })),
     name: { left: nx - w, top: ny - h, right: nx + w, bottom: ny + h },
     nameReach: { left: reachLeft, top: reachTop, right: reachRight, bottom: reachBottom },
   }

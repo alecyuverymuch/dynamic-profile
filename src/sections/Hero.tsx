@@ -4,7 +4,6 @@ import { HERO_EXIT } from '../scene/explodeShown'
 import { IconRing } from '../scene/IconRing'
 import { heroPixels, type HeroPixels } from '../scene/layout'
 import { useStore } from '../state/store'
-import { DownloadButton } from '../ui/DownloadButton'
 import { SocialLinks } from '../ui/SocialLinks'
 import { revealMode } from '../scroll/useScrollTimeline'
 import { FALLBACK_PORTRAIT_SIZE, FALLBACK_SIZE } from './fallbackStill'
@@ -42,11 +41,10 @@ function useElementSize(): [(el: HTMLElement | null) => void, Size | null] {
 }
 
 /**
- * Where the summary line, the download link and the social links go: under the name, starting at its left
- * edge, and below anything the name can cover when the pane tilts. Beside the ring the
- * layout leaves room for one row, so the links follow the line, and the row may run on
- * past the name, below the ring. Under the ring the line wraps within the name's width and
- * the links go below it.
+ * Where the summary line goes: under the name, starting at its left edge, and below
+ * anything the name can cover when the pane tilts. Beside the ring the layout leaves room
+ * for one row, which may run on past the name, far below the ring and its arc. Under the
+ * ring the line wraps within the name's width.
  */
 function introPlacement(at: HeroPixels, stage: Size) {
   const fontSize = Math.min(19, Math.max(14, at.tileSize * 0.215))
@@ -54,8 +52,8 @@ function introPlacement(at: HeroPixels, stage: Size) {
   const room = stage.width - left - 16
   const beside = at.name.right < at.impact.x - at.ringRadius
   const nameWidth = at.name.right - left
-  // about the width of the line on one row, plus the link, the social marks and the gaps
-  const width = beside ? Math.max(nameWidth, fontSize * 40 + 370) : Math.max(nameWidth, 340)
+  // about the width of the line on one row
+  const width = beside ? Math.max(nameWidth, fontSize * 44) : Math.max(nameWidth, 280)
   return {
     className: beside ? 'hero__intro hero__intro--placed hero__intro--row' : 'hero__intro hero__intro--placed',
     style: { left, top: at.nameReach.bottom + 8, width: Math.min(room, width), fontSize },
@@ -64,15 +62,20 @@ function introPlacement(at: HeroPixels, stage: Size) {
 
 /**
  * The first screen: the name (drawn by the glass scene, or part of the still image), the
- * summary line, the download link and the social links under it, and the five institution tiles. On the `high` and `low` tiers the
- * tiles ring the impact point, in a layer that covers exactly the canvas's box; on the
- * `none` tier they are a static row under the still image.
+ * summary line, the five institution tiles and, as the gallery's outer layer, the three
+ * social links. On the `high` and `low` tiers the tiles ring the impact point and the
+ * social links lie on a wide arc under them, in layers that cover exactly the canvas's
+ * box; on the `none` tier the tiles are a static row under the still image and the links
+ * a row under the summary. The tiles come first in the page, so the social links follow
+ * them in Tab order.
  *
  * On the live tiers without reduced motion the section is 220vh tall (`.hero--scroll`): that
  * height is the scroll range of the explosion (`useScrollTimeline`). The summary line
  * stays fixed on screen, fades as `--explode` rises (index.css, from `HERO_EXIT.stage`)
- * and is inert once it is gone; scrolling back restores it. The tiles are not in that
- * layer: they fly to the section panels (`useIconDock`), and stay mounted throughout.
+ * and is inert once it is gone, with the social links in the same layer; scrolling back
+ * restores it. The
+ * tiles are not in that layer: they fly to the section panels (`useIconDock`), and stay
+ * mounted throughout.
  */
 export function Hero() {
   const tier = useStore(s => s.tier)
@@ -115,6 +118,12 @@ export function Hero() {
       <h1 className="sr-only">Alec Yu</h1>
       {live ? (
         <>
+          {/*
+            Not in the stage: the tiles outlive the summary line, and leave the fixed layer
+            to dock. Before it in the page, so the social links in it come after
+            the tiles in Tab order.
+          */}
+          {at && <IconRing at={at} mode={mode} />}
           {/* Same box as the canvas: fixed to the viewport, or the hero's own under reduced motion. */}
           <div
             ref={stageRef}
@@ -127,28 +136,22 @@ export function Hero() {
                 <p className="hero__summary" data-hero-summary>
                   {summary}
                 </p>
-                <div className="hero__actions">
-                  <DownloadButton />
-                  <SocialLinks />
-                </div>
               </div>
             )}
+            {/* the gallery's outer layer: on an arc well outside the ring, leaving with the summary */}
+            {at && <SocialLinks at={at} />}
           </div>
-          {/* not in the stage: the tiles outlive the summary line, and leave the fixed layer to dock */}
-          {at && <IconRing at={at} mode={mode} />}
         </>
       ) : (
         <div className="hero__tiles" data-hero-tiles>
+          {/* first in the page for Tab order; shown after the summary (index.css) */}
+          <IconRing mode={mode} />
           <div className="hero__intro">
             <p className="hero__summary" data-hero-summary>
               {summary}
             </p>
-            <div className="hero__actions">
-              <DownloadButton />
-              <SocialLinks />
-            </div>
+            <SocialLinks />
           </div>
-          <IconRing mode={mode} />
         </div>
       )}
     </header>

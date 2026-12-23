@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { certifications, contact, institutions, posts, skills, summary } from '../src/content/resume'
+import { certifications, contact, institutions, posts, summary } from '../src/content/resume'
 import { openHero } from './helpers'
 
 /**
@@ -9,7 +9,7 @@ import { openHero } from './helpers'
  */
 test.setTimeout(240_000)
 
-const SECTION_IDS = [...institutions.map(i => `section-${i.id}`), 'section-skills', 'section-certifications', 'section-writing']
+const SECTION_IDS = [...institutions.map(i => `section-${i.id}`), 'section-certifications', 'section-writing']
 
 /** Every string of resume copy the page renders from src/content/resume.ts. */
 function resumeText(): string[] {
@@ -22,7 +22,6 @@ function resumeText(): string[] {
       if (link) out.push(link.label)
     }
   }
-  for (const g of skills) out.push(g.label, ...g.items)
   for (const c of certifications) out.push(c.name, c.issuer, c.dates)
   for (const p of posts) out.push(p.title, p.date)
   return out
@@ -109,10 +108,21 @@ test('with the 3D off, all resume text is in the page, readable and selectable',
 })
 
 for (const query of ['?still=1', '?tier=none']) {
-  test(`the GitHub links are in the hero, the footer and the CMU panel (${query})`, async ({ page }) => {
+  test(`the GitHub links are in the hero, the footer and the CMU panel; the PDF only in the footer (${query})`, async ({ page }) => {
     if (query === '?tier=none') await page.goto('/' + query)
     else await openHero(page, query)
-    await expect(page.locator('#hero').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', contact.github)
+    const hero = page.locator('#hero')
+    for (const [name, href] of [
+      ['GitHub', contact.github],
+      ['LinkedIn', contact.linkedin],
+      ['Medium', contact.medium],
+    ]) {
+      await expect(hero.getByRole('link', { name, exact: true })).toHaveAttribute('href', href)
+      await expect(hero.getByRole('link', { name, exact: true })).toBeInViewport()
+    }
+    await expect(hero.locator('a[download]')).toHaveCount(0)
+    await expect(page.locator('a[download]')).toHaveCount(1)
+    await expect(page.locator('footer a[download]')).toHaveAttribute('href', contact.resumePdf)
     await expect(page.locator('footer').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', contact.github)
     const project = institutions.find(i => i.id === 'cmu')!.paragraphs.find(p => p.link)!.link!
     await expect(page.locator('#section-cmu').getByRole('link', { name: project.label })).toHaveAttribute('href', project.href)

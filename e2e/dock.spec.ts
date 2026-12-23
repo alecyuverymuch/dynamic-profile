@@ -169,6 +169,49 @@ test('in flight: one copy, upright, no clicks taken, and on its way', async ({ p
   await expect(page.locator('button.icon-tile:visible')).toHaveCount(5)
 })
 
+test('the social links leave with the summary, never under a flying tile, and never dock', async ({ page }) => {
+  await openHero(page, '?still=1')
+  const range = await page.evaluate(() => document.getElementById('hero')!.getBoundingClientRect().height)
+  // through the summary's whole exit, in small steps: while the arc can be seen, no tile crosses it
+  for (let p = 0; p <= 0.3 + 1e-9; p += 0.01) {
+    await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), Math.round(p * range))
+    await caughtUp(page)
+    const seen = await page.evaluate(() => {
+      const stage = document.querySelector('.hero-stage')!
+      const box = (el: Element) => el.getBoundingClientRect().toJSON() as DOMRect
+      const link = document.querySelector('[data-social]')!
+      return {
+        // the links are in the summary's own layer: whatever it shows, they show
+        inStage: stage.contains(link),
+        opacity: getComputedStyle(stage).opacity,
+        visible: getComputedStyle(link).visibility === 'visible',
+        socials: [...document.querySelectorAll('[data-social]')].map(box),
+        tiles: [...document.querySelectorAll('[data-icon]')].map(box),
+      }
+    })
+    const at = `at ${p.toFixed(2)}`
+    expect(seen.inStage, at).toBe(true)
+    if (!seen.visible || Number(seen.opacity) === 0) continue
+    for (const s of seen.socials)
+      for (const t of seen.tiles) {
+        const hit = s.left < t.right && s.right > t.left && s.top < t.bottom && s.bottom > t.top
+        expect(hit, `a tile over a social tile ${at}`).toBe(false)
+      }
+  }
+  await expect(page.locator('.hero-stage')).toHaveAttribute('inert', '')
+  await expect(page.locator('[data-social]:visible')).toHaveCount(0)
+  // all the way down: every tile docked, no social tile in any panel, none to be seen
+  await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), range + 400)
+  await expect.poll(() => explode(page)).toBe(1)
+  await expect(page.locator('[data-dock-state=docked]')).toHaveCount(5)
+  await expect(page.locator('main [data-social], .section-panel [data-social]')).toHaveCount(0)
+  for (const { id } of institutions) {
+    await topIntoView(page, id)
+    await expect(page.locator('[data-social]:visible')).toHaveCount(0)
+  }
+  expect(await page.locator('[data-social]').evaluateAll(els => els.every(el => el.closest('.hero-stage') !== null))).toBe(true)
+})
+
 test('scrolling back up returns every tile to its ring slot, clickable', async ({ page }) => {
   await openHero(page, '?still=1')
   const before = await page.locator('button.icon-tile').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON() as DOMRect))
@@ -214,6 +257,15 @@ test.describe('reduced motion', () => {
     expect(await page.evaluate(() => window.__store.getState().hoveredId)).toBe(null)
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await expect(page.locator('[data-dock-state=ring]')).toHaveCount(5)
+  })
+
+  test('the social links stay on the hero\'s first screen and scroll away with it', async ({ page }) => {
+    await openHero(page, '?still=1')
+    await expect(page.locator('.hero-stage [data-social]')).toHaveCount(3)
+    for (const social of await page.locator('[data-social]').all()) await expect(social).toBeInViewport()
+    await topIntoView(page, 'troutwood')
+    for (const social of await page.locator('[data-social]').all()) await expect(social).not.toBeInViewport()
+    await expect(page.locator('main [data-social]')).toHaveCount(0)
   })
 })
 

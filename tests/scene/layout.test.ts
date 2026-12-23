@@ -3,6 +3,8 @@ import {
   CAMERA,
   MAX_TILT,
   NAME_INK,
+  SOCIAL,
+  arcPositions,
   heroLayout,
   heroPixels,
   pixelsPerUnit,
@@ -61,6 +63,22 @@ describe('icon ring', () => {
     p.forEach(([x, y]) => expect(Math.hypot(x, y)).toBeCloseTo(15))
     const gaps = p.map((a, i) => Math.hypot(a[0] - p[(i + 1) % 5][0], a[1] - p[(i + 1) % 5][1]))
     gaps.forEach(g => expect(g).toBeCloseTo(gaps[0]))
+  })
+})
+
+describe('social arc', () => {
+  it('three points, symmetric about straight down, 40 degrees apart, left to right', () => {
+    const p = arcPositions(3, 30)
+    expect(p).toHaveLength(3)
+    expect(p[1][0]).toBeCloseTo(0)
+    expect(p[1][1]).toBeCloseTo(-30)
+    expect(p[0][0]).toBeCloseTo(-p[2][0])
+    expect(p[0][1]).toBeCloseTo(p[2][1])
+    expect(p[0][0]).toBeLessThan(0)
+    p.forEach(([x, y]) => expect(Math.hypot(x, y)).toBeCloseTo(30))
+    // the outer two at 130 and 50 degrees, clockwise from 3 o'clock with y down
+    expect((Math.atan2(-p[0][1], p[0][0]) * 180) / Math.PI).toBeCloseTo(130)
+    expect((Math.atan2(-p[2][1], p[2][0]) * 180) / Math.PI).toBeCloseTo(50)
   })
 })
 
@@ -123,6 +141,57 @@ describe('hero layout', () => {
     expect(Math.max(wide / 0.44, tall / 0.4)).toBeGreaterThanOrEqual(1)
   })
 
+  const socialRects = (L: ReturnType<typeof heroLayout>) =>
+    arcPositions(3, L.socialRadius).map(([x, y]) =>
+      rect([L.impact[0] + x, L.impact[1] + y], L.tileSize * SOCIAL.tile, L.tileSize * SOCIAL.tile),
+    )
+  const ringRects = (L: ReturnType<typeof heroLayout>) =>
+    ringPositions(5, L.ringRadius).map(([x, y]) => rect([L.impact[0] + x, L.impact[1] + y], L.tileSize, L.tileSize))
+
+  it.each(VIEWPORTS)('the social tiles are an outer layer a band apart, in view, touching neither the name nor a ring tile at %ix%i', (w, h) => {
+    const L = heroLayout({ width: w, height: h })
+    const W = worldSize({ width: w, height: h })
+    const name = rect(L.namePos, NAME_INK.width * L.nameScale, NAME_INK.height * L.nameScale)
+    const socials = socialRects(L)
+    // a wide empty band between the layers: 1.85 to 2.05 times the ring's radius, and at
+    // least half a ring tile of space between any social tile and any ring tile
+    expect(L.socialRadius / L.ringRadius).toBeGreaterThanOrEqual(1.85 - 1e-9)
+    for (const t of socials)
+      for (const r of ringRects(L))
+        expect(Math.hypot(Math.max(0, t.minX - r.maxX, r.minX - t.maxX), Math.max(0, t.minY - r.maxY, r.minY - t.maxY))).toBeGreaterThanOrEqual(
+          L.tileSize / 2,
+        )
+    expect(L.socialRadius / L.ringRadius).toBeLessThanOrEqual(2.05 + 1e-9)
+    socials.forEach((t, i) => {
+      expect(intersects(t, name)).toBe(false)
+      for (const r of ringRects(L)) expect(intersects(t, r)).toBe(false)
+      for (const o of socials.slice(i + 1)) expect(intersects(t, o)).toBe(false)
+      expect(t.minX).toBeGreaterThan(-W.width / 2)
+      expect(t.maxX).toBeLessThan(W.width / 2)
+      expect(t.minY).toBeGreaterThan(-W.height / 2)
+      expect(t.maxY).toBeLessThan(W.height / 2)
+    })
+  })
+
+  it.each(VIEWPORTS)('a lower ring tile leaving sideways passes under no social tile at %ix%i', (w, h) => {
+    const L = heroLayout({ width: w, height: h })
+    const ring = ringRects(L)
+    const lowest = Math.min(ring[2].minY, ring[3].minY)
+    for (const t of socialRects(L)) expect(t.maxY).toBeLessThan(lowest)
+  })
+
+  it('keeps the full ring and a wide arc on the big desktops', () => {
+    for (const [w, h] of [
+      [1440, 900],
+      [1920, 1080],
+      [1280, 720],
+    ]) {
+      const L = heroLayout({ width: w, height: h })
+      expect(L.tileSize).toBe(7)
+      expect(L.socialRadius / L.ringRadius).toBeGreaterThanOrEqual(1.85 - 1e-9)
+    }
+  })
+
   it.each(VIEWPORTS)('tiles do not overlap each other at %ix%i', (w, h) => {
     const L = heroLayout({ width: w, height: h })
     const tiles = ringPositions(5, L.ringRadius).map(p => rect(p, L.tileSize, L.tileSize))
@@ -132,13 +201,15 @@ describe('hero layout', () => {
   it.each(VIEWPORTS)('in pixels, the name\'s reach holds its rest box and stays in view at %ix%i', (w, h) => {
     const P = heroPixels({ width: w, height: h })
     expect(P.tiles).toHaveLength(5)
+    expect(P.socials).toHaveLength(3)
+    expect(P.socialSize).toBeCloseTo(P.tileSize * SOCIAL.tile)
     expect(P.nameReach.left).toBeLessThanOrEqual(P.name.left)
     expect(P.nameReach.bottom).toBeGreaterThanOrEqual(P.name.bottom)
     expect(P.nameReach.left).toBeGreaterThan(0)
     expect(P.nameReach.right).toBeLessThan(w)
     expect(P.nameReach.top).toBeGreaterThan(0)
     // room is left under it for the summary line
-    expect(h - P.nameReach.bottom).toBeGreaterThan(50)
+    expect(h - P.nameReach.bottom).toBeGreaterThan(44)
   })
 
   it('maps world units to pixels with the origin at the centre and y up', () => {

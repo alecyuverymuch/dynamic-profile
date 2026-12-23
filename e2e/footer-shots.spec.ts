@@ -10,8 +10,8 @@ test('screenshots of the hero link, the extras and the footer', async ({ page },
       timeout: 30_000,
     })
   const extrasAndFooter = async (prefix: string) => {
-    await page.locator('#section-skills').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
-    await expect.poll(() => page.locator('#section-skills').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    await page.locator('#section-certifications').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+    await expect.poll(() => page.locator('#section-certifications').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
     await shot(`${prefix}extras`)
     await page.locator('#section-certifications').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
     await shot(`${prefix}extras-lower`)
@@ -21,7 +21,7 @@ test('screenshots of the hero link, the extras and the footer', async ({ page },
   }
   await openHero(page, '?still=1')
   await shot('hero')
-  await page.locator('#section-skills').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+  await page.locator('#section-certifications').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
   await settle()
   await extrasAndFooter('')
   await page.goto('/?tier=none')

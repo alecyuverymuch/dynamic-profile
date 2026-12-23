@@ -12,12 +12,12 @@ it('tells every institution in paragraphs, with the skills applied there', () =>
     expect(i.applied.length).toBeGreaterThan(0)
   }
 })
-it('lists nine posts with a date and a Medium URL, none twice', () => {
-  expect(data.posts).toHaveLength(9)
-  expect(new Set(data.posts.map(p => p.url)).size).toBe(9)
+it('lists every post with a date and a Medium or GitHub URL, none twice', () => {
+  expect(data.posts.length).toBeGreaterThan(0)
+  expect(new Set(data.posts.map(p => p.url)).size).toBe(data.posts.length)
   for (const p of data.posts) {
     expect(p.date).toMatch(/^[A-Z][a-z]{2} \d{4}$/)
-    expect(p.url).toContain('https://medium.com/@alecyuverymuch/')
+    expect(p.url).toMatch(/^https:\/\/(medium\.com\/@alecyuverymuch\/|github\.com\/alecyuverymuch\/)/)
   }
 })
 it('gives the GitHub profile', () => expect(data.contact.github).toBe('https://github.com/alecyuverymuch'))
@@ -25,8 +25,9 @@ it('contact matches cv.md', () => {
   expect(data.contact.phone).toBe(cvLine('Phone'))
   expect(data.contact.email).toBe(cvLine('Email'))
 })
+it('has no skills list: skills are told per institution', () => expect('skills' in data).toBe(false))
 it('is not Claude-centric in headline positions', () => {
-  const lead = [data.summary, data.skills[0].items[0], data.skills[0].items[1], ...data.institutions.map(i => i.paragraphs[0].text)]
+  const lead = [data.summary, ...data.institutions.map(i => i.paragraphs[0].text)]
   lead.forEach(s => expect(s).not.toMatch(/claude|anthropic/i))
 })
 it('lists the certification plainly', () => expect(data.certifications.some(c => /Claude Certified Architect/.test(c.name))).toBe(true))

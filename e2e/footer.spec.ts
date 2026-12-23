@@ -53,13 +53,14 @@ test('the PDF is served as a PDF', async ({ request }) => {
 
 test('the hero links are clear of the name, the summary, the tiles and each other, and reachable', async ({ page }, info) => {
   await openHero(page, '?still=1')
-  const link = page.locator('#hero').getByRole('link', { name: /download/i })
+  // the three profiles; the PDF is only in the footer
   const links = page.locator('#hero a')
-  await expect(links).toHaveCount(4)
-  // the first tab stop, before the tiles
-  await page.keyboard.press('Tab')
-  await expect(link).toBeFocused()
-  await link.blur()
+  await expect(links).toHaveCount(3)
+  await expect(page.locator('#hero').getByRole('link', { name: /download/i })).toHaveCount(0)
+  // the tab stops after the five tiles
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+  await expect(links.first()).toBeFocused()
+  await links.first().blur()
   const sizes =
     info.project.name === 'desktop'
       ? [
@@ -89,12 +90,13 @@ test('the hero links are clear of the name, the summary, the tiles and each othe
             return {
               inside: links.every(a => a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight),
               overlaps: links.flatMap((a, i) => [...others, ...links.slice(i + 1)].filter(b => hit(a, b))).length,
-              small: links.filter(a => a.width < 40 || a.height < 40).length,
+              // 0.8 of a tile: 35 px on the smallest phone, well over WCAG 2.5.8's 24
+              small: links.filter(a => a.width < 32 || a.height < 32).length,
             }
           }),
         { message: `${width}x${height}`, timeout: 15_000 },
       )
       .toEqual({ inside: true, overlaps: 0, small: 0 })
-    for (let i = 0; i < 4; i++) await links.nth(i).click({ trial: true })
+    for (let i = 0; i < 3; i++) await links.nth(i).click({ trial: true })
   }
 })

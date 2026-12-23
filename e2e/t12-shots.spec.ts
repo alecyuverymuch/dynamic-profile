@@ -43,8 +43,6 @@ for (const [width, height] of SIZES) {
     await shot('explode-050')
     await scrollToSelector(page, '#section-accenture')
     await shot('accenture')
-    await scrollToSelector(page, '#section-skills')
-    await shot('skills')
     await scrollToSelector(page, '#section-certifications')
     await shot('certifications')
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))

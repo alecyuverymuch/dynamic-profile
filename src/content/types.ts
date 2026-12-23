@@ -1,5 +1,8 @@
 export type InstitutionId = 'accenture' | 'troutwood' | 'jci' | 'cmu' | 'uw'
 
+/** The social profiles shown as tiles on the hero's outer arc. */
+export type SocialId = 'github' | 'linkedin' | 'medium'
+
 export interface Paragraph {
   /** Short bold lead-in, run into the paragraph. */
   lead?: string
@@ -18,11 +21,6 @@ export interface Institution {
   /** Skills applied in this role, shown as a quiet line under the paragraphs. */
   applied: string[]
   logo: string
-}
-
-export interface SkillGroup {
-  label: string
-  items: string[]
 }
 
 export interface Certification {

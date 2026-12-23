@@ -17,6 +17,7 @@ async function boxes(page: Page) {
     }
     return {
       tiles: [...document.querySelectorAll('[data-icon]')].map(box),
+      socials: [...document.querySelectorAll('[data-social]')].map(box),
       summary: box(document.querySelector('[data-hero-summary]')!),
       name: window.__nameBox!,
       view: { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
@@ -83,6 +84,8 @@ test('resize: tiles, name and summary stay in view and apart', async ({ page }, 
     [1024, 768],
     [1280, 720],
     [1920, 1080],
+    [1440, 900],
+    [412, 839],
   ]) {
     await page.setViewportSize({ width, height })
     await expect.poll(async () => (await boxes(page)).view).toEqual({ width, height })
@@ -95,8 +98,20 @@ test('resize: tiles, name and summary stay in view and apart', async ({ page }, 
         timeout: 15_000,
       })
       .toBe(Math.round(expected.x) + ',' + Math.round(expected.y))
-    const { tiles, name, summary } = await boxes(page)
+    const { tiles, socials, name, summary } = await boxes(page)
     expect(tiles).toHaveLength(5)
+    expect(socials).toHaveLength(3)
+    socials.forEach((social, i) => {
+      const where = `social ${i} at ${width}x${height}`
+      expect(inside(social), `${where} inside`).toBe(true)
+      expect(hit(social, name), `${where} clear of the name`).toBe(false)
+      expect(hit(social, summary), `${where} clear of the summary`).toBe(false)
+      const tile = tiles[0].right - tiles[0].left
+      for (const t of tiles) expect(apart(social, t), `${where} a band apart from the tiles`).toBeGreaterThanOrEqual(tile / 2)
+      socials.slice(i + 1).forEach(other => expect(hit(social, other)).toBe(false))
+      // a size down from the institution tiles
+      expect((social.right - social.left) / tile).toBeCloseTo(0.8, 1)
+    })
     expect(inside(name), `name inside ${width}x${height}`).toBe(true)
     expect(inside(summary), `summary inside ${width}x${height}`).toBe(true)
     expect(hit(summary, name), `summary clear of the name at ${width}x${height}`).toBe(false)
@@ -125,6 +140,44 @@ test('the tiles sit on one even circle around the impact, clockwise from the top
   gaps.forEach(g => expect(Math.abs(g - gaps[0])).toBeLessThan(1))
 })
 
+/** The empty space between two boxes: 0 if they touch or overlap. */
+const apart = (a: Box, b: Box) =>
+  Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom))
+
+test('the social tiles lie on a wide arc under the ring, about its centre, symmetric, a clear band apart', async ({ page }) => {
+  await openHero(page, '?still=1')
+  const { tiles, socials, name, summary, view } = await boxes(page)
+  expect(socials).toHaveLength(3)
+  const impact = await page.evaluate(() => window.__impact!)
+  const centre = (b: Box) => [(b.left + b.right) / 2 - impact.x, (b.top + b.bottom) / 2 - impact.y]
+  const tile = tiles[0].right - tiles[0].left
+  const ringRadius = Math.hypot(...centre(tiles[0]))
+  const arc = socials.map(centre)
+  const radii = arc.map(([x, y]) => Math.hypot(x, y))
+  radii.forEach(r => expect(Math.abs(r - radii[0])).toBeLessThan(1))
+  // an outer layer: 1.85 to 2.05 times the ring's radius
+  expect(radii[0] / ringRadius).toBeGreaterThan(1.84)
+  expect(radii[0] / ringRadius).toBeLessThan(2.06)
+  // square tiles, 0.8 of an institution tile
+  const size = socials[0].right - socials[0].left
+  expect(size / tile).toBeCloseTo(0.8, 1)
+  expect(Math.abs(socials[0].bottom - socials[0].top - size)).toBeLessThan(0.5)
+  // GitHub, LinkedIn, Medium left to right; the middle straight below, the outer two mirrored at 50 and 130 degrees
+  expect(Math.abs(arc[1][0])).toBeLessThan(1)
+  expect(arc[1][1]).toBeGreaterThan(0)
+  expect(Math.abs(arc[0][0] + arc[2][0])).toBeLessThan(1)
+  expect(Math.abs(arc[0][1] - arc[2][1])).toBeLessThan(1)
+  expect((Math.atan2(arc[0][1], arc[0][0]) * 180) / Math.PI).toBeCloseTo(130, 0)
+  for (const s of socials) {
+    expect(s.left >= 0 && s.top >= 0 && s.right <= view.width && s.bottom <= view.height).toBe(true)
+    expect(hit(s, name)).toBe(false)
+    expect(hit(s, summary)).toBe(false)
+    // the empty band: at least half a tile of space to every ring tile
+    for (const t of tiles) expect(apart(s, t)).toBeGreaterThanOrEqual(tile / 2)
+  }
+  expect(await page.locator('[data-social]').evaluateAll(els => els.map(el => el.getAttribute('aria-label')))).toEqual(['GitHub', 'LinkedIn', 'Medium'])
+})
+
 test('no WebGL: the tiles are a static row under the still image and still work', async ({ page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext
@@ -145,17 +198,37 @@ test('no WebGL: the tiles are a static row under the still image and still work'
     expect(r.bottom).toBeLessThanOrEqual(view.height)
   })
   for (let i = 1; i < rects.length; i++) expect(rects[i].left).toBeGreaterThanOrEqual(rects[i - 1].right)
+  // the social links too, under the summary, in view, at least a tile's width from every tile
+  const socials = page.locator('[data-hero-tiles] [data-social]')
+  await expect(socials).toHaveCount(3)
+  const tile = rects[0].width
+  const box = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+  for (const r of await socials.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON() as DOMRect))) {
+    expect(r.left).toBeGreaterThanOrEqual(0)
+    expect(r.right).toBeLessThanOrEqual(view.width)
+    expect(r.bottom).toBeLessThanOrEqual(view.height)
+    for (const t of rects) expect(apart(box(r), box(t))).toBeGreaterThanOrEqual(tile - 0.5)
+  }
   await tiles.nth(3).click()
   expect(await page.evaluate(() => window.__lastScroll)).toBe('cmu')
   await expect(page.locator('[data-hero-summary]')).toBeVisible()
 })
 
-test('the hero leads to GitHub, LinkedIn and Medium', async ({ page }) => {
+test('the hero leads to GitHub, LinkedIn and Medium, and offers no PDF', async ({ page }) => {
   await openHero(page, '?still=1')
   for (const [name, href] of [
     ['GitHub', contact.github],
     ['LinkedIn', contact.linkedin],
     ['Medium', contact.medium],
-  ])
-    await expect(page.locator('#hero').getByRole('link', { name })).toHaveAttribute('href', href)
+  ]) {
+    const link = page.locator('#hero').getByRole('link', { name, exact: true })
+    await expect(link).toHaveAttribute('href', href)
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect(link).toBeVisible()
+  }
+  await expect(page.locator('#hero a[download], #hero .download-button')).toHaveCount(0)
+  await expect(page.locator('#hero').getByRole('link', { name: /download|pdf/i })).toHaveCount(0)
+  // the footer keeps the PDF
+  await expect(page.locator('footer').getByRole('link', { name: /download/i })).toHaveAttribute('href', contact.resumePdf)
 })

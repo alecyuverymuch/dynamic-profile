@@ -125,13 +125,17 @@ html {
 }
 
 .hero__tiles {
+  --tile: clamp(48px, 11vmin, 76px);
   /* no z-index: a tile docked from here must rise above the sections */
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px 32px;
+  /* at least a tile's width between the tiles and the social links, either way */
+  gap: var(--tile);
+  /* SOCIAL.tile in layout.ts */
+  --social: calc(var(--tile) * 0.8);
   padding: 20px clamp(16px, 4vw, 56px) 24px;
   background: var(--ground);
   border-top: 1px solid rgba(200, 230, 220, 0.28);
@@ -146,7 +150,7 @@ html {
   color: #dfe7e4;
 }
 
-/* The summary line with the download link and social marks under it. */
+/* The summary line; in the no-canvas strip, with the social links under it. */
 .hero__intro {
   display: flex;
   flex-direction: column;
@@ -175,6 +179,61 @@ html {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
+/*
+ * The social links: the gallery's outer layer. The institution tiles' glass, edge and
+ * glyph colour, a size down. On the glass each one is placed on the arc under the ring
+ * (SocialLinks gives its transform from the stage's top left); in the no-canvas strip they
+ * are a row under the summary.
+ */
+.social-links {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social-links--arc li {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.social-link {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--social, 48px);
+  height: var(--social, 48px);
+  border: 2px solid rgba(200, 230, 220, 0.9);
+  border-radius: calc(var(--social, 48px) * 0.1);
+  background:
+    linear-gradient(118deg, transparent 0 31%, rgba(200, 230, 220, 0.07) 31% 43%, transparent 43% 49%, rgba(200, 230, 220, 0.04) 49% 52%, transparent 52%),
+    rgba(6, 10, 10, 0.78);
+  box-shadow:
+    inset 0 0 0 1px rgba(3, 4, 4, 0.85),
+    calc(var(--social, 48px) * 0.03) calc(var(--social, 48px) * 0.045) calc(var(--social, 48px) * 0.06) rgba(0, 0, 0, 0.55);
+  color: #eef4f2;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the tiles' own restrained hover: a brighter edge */
+.social-link:hover {
+  border-color: #fff;
+}
+
+.social-link:focus-visible {
+  outline: 2px solid #eef4f2;
+  outline-offset: 3px;
+}
+
+.social-link svg {
+  width: 50%;
+  height: 50%;
+  fill: currentColor;
+}
+
 /* A small slab like the icon tiles: flat dark fill and a hard pale edge. */
 .download-button {
   box-sizing: border-box;
@@ -201,62 +260,7 @@ html {
   outline-offset: 3px;
 }
 
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.hero__intro--row .hero__actions {
-  flex: none;
-  flex-wrap: nowrap;
-}
-
-/* the narrowest phones: a tighter button, so the marks stay on its row */
-@media (max-width: 359px) {
-  .hero__actions .download-button {
-    padding-inline: 4px;
-    font-size: 13px;
-  }
-}
-
-/* Three marks in the page's pale grey-green: no boxes, brighter under the pointer. */
-.social-links {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.social-links a {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
-  color: #bccbc6;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.social-links a:hover {
-  color: #fff;
-}
-
-.social-links a:focus-visible {
-  outline: 2px solid #eef4f2;
-  outline-offset: 1px;
-}
-
-.social-links svg {
-  width: 21px;
-  height: 21px;
-  fill: currentColor;
-  /* legible over a bright shard, like the summary's text */
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
-}
-
-/* Covers exactly the canvas's box; holds the icon ring. */
+/* Covers exactly the canvas's box; holds the summary line and the social links' arc. */
 .hero-stage {
   position: fixed;
   inset: 0;
@@ -297,6 +301,8 @@ html {
 .icon-ring--row {
   --tile: clamp(48px, 11vmin, 76px);
   display: flex;
+  /* first in the page, for Tab order; shown after the summary and the social links */
+  order: 1;
   gap: clamp(8px, 2vmin, 16px);
 }
 
@@ -324,7 +330,7 @@ html {
 /*
  * One institution: a small square slab of dark glass lying on the pane. Flat fill, a
  * hard pale edge like the cracks, and one hard-edged band where it catches the strip
- * light. No blur, no glow.
+ * light. No blur, no glow. The social links share the glass (see .social-link).
  */
 .icon-tile {
   box-sizing: border-box;
@@ -607,40 +613,12 @@ html {
   font: 900 clamp(20px, 3vmin, 26px) / 1.2 'Archivo Black', system-ui, sans-serif;
 }
 
-.skills,
-.skills dd {
-  margin: 0;
-}
-
-.skills__group {
-  display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
-  gap: 4px 24px;
-}
-
-.skills__group + .skills__group {
-  margin-top: 14px;
-}
-
-.skills dt {
-  font-weight: 600;
-}
-
-.skills ul,
 .entries,
 .posts,
 .site-footer ul {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* a run of items, each kept whole, spaced rather than punctuated */
-.skills ul {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 20px;
-  row-gap: 2px;
 }
 
 .entries li + li {
@@ -770,10 +748,6 @@ html {
   .institution__applied {
     flex-direction: column;
     gap: 4px;
-  }
-
-  .skills__group {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .site-footer {
