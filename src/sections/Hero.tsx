@@ -96,7 +96,8 @@ export function Hero() {
   }, [at, live])
 
   return (
-    <section id="hero" className={scrolls ? 'hero hero--scroll' : 'hero'} data-tier={tier}>
+    // the page's banner landmark: the name, the summary and the way into each section
+    <header id="hero" className={scrolls ? 'hero hero--scroll' : 'hero'} data-tier={tier}>
       {!live && (
         // a portrait screen gets a still composed for portrait (ring above the name), so
         // the name is never cropped; see index.css
@@ -143,6 +144,6 @@ export function Hero() {
           <IconRing mode={mode} />
         </div>
       )}
-    </section>
+    </header>
   )
 }
