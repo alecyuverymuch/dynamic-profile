@@ -13,6 +13,12 @@ it('clamps pointer to -1..1', () => {
   useStore.getState().setPointer(5, -5)
   expect(useStore.getState().pointer).toEqual({ x: 1, y: -1 })
 })
+it('hovers social tiles too, and says how', () => {
+  useStore.getState().setHovered('github', 'key')
+  expect(useStore.getState()).toMatchObject({ hoveredId: 'github', hoverVia: 'key' })
+  useStore.getState().setHovered('cmu')
+  expect(useStore.getState()).toMatchObject({ hoveredId: 'cmu', hoverVia: 'pointer' })
+})
 it('sets and clears hovered', () => {
   useStore.getState().setHovered('cmu')
   expect(useStore.getState().hoveredId).toBe('cmu')

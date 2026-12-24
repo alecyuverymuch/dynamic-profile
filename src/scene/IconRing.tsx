@@ -1,32 +1,20 @@
-import { useEffect, useRef, type CSSProperties, type SyntheticEvent } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { institutions } from '../content/resume'
 import type { Institution } from '../content/types'
 import { scrollToSection } from '../scroll/scrollToSection'
 import { useIconDock } from '../scroll/useIconDock'
 import type { RevealMode } from '../scroll/useScrollTimeline'
-import { useStore } from '../state/store'
+import { tileHover, useKeyEndsTouch } from '../ui/tileHover'
 import type { HeroPixels } from './layout'
-
-/**
- * A touch has no hover. When a finger lands on a tile the border may flash, but nothing
- * stays hovered once it lifts: the tap also focuses the button, and that focus must not
- * count as a hover the way keyboard focus does. True from the moment a finger lands
- * until the tap's click (its last event), a cancel, or the next mouse or key input.
- */
-let touching = false
 
 const logoUrl = (logo: string) => `url("${import.meta.env.BASE_URL}${logo.replace(/^\//, '')}")`
 
-/** Only a tile on the ring can be hovered: the hover border is drawn around ring slots. */
-const onRing = (e: SyntheticEvent<HTMLElement>) => (e.currentTarget.dataset.dockState ?? 'ring') === 'ring'
+/** Only a tile on the ring can be hovered: only the ring's tiles are the scene's glass. */
+const onRing = (el: HTMLElement) => (el.dataset.dockState ?? 'ring') === 'ring'
 
 function IconTile({ institution }: { institution: Institution }) {
   const { id, name, logo } = institution
-  const setHovered = useStore(s => s.setHovered)
-  const leave = () => {
-    // only clear a hover that is still this tile's
-    if (useStore.getState().hoveredId === id) setHovered(null)
-  }
+  const hover = tileHover(id, onRing)
   return (
     <button
       type="button"
@@ -34,28 +22,10 @@ function IconTile({ institution }: { institution: Institution }) {
       data-icon={id}
       aria-label={`Go to ${name}`}
       onClick={() => {
-        touching = false
+        hover.onClick()
         scrollToSection(id)
       }}
-      onPointerEnter={e => {
-        touching = e.pointerType === 'touch'
-        if (onRing(e)) setHovered(id)
-      }}
-      onPointerDown={e => {
-        touching = e.pointerType === 'touch'
-      }}
-      onPointerUp={e => {
-        if (e.pointerType === 'touch') leave()
-      }}
-      onPointerCancel={() => {
-        touching = false
-        leave()
-      }}
-      onPointerLeave={leave}
-      onFocus={e => {
-        if (!touching && onRing(e)) setHovered(id)
-      }}
-      onBlur={leave}
+      {...hover.handlers}
     >
       <span className="icon-tile__logo" style={{ maskImage: logoUrl(logo), WebkitMaskImage: logoUrl(logo) }} />
     </button>
@@ -78,13 +48,7 @@ function IconTile({ institution }: { institution: Institution }) {
 export function IconRing({ at, mode }: { at?: HeroPixels; mode: RevealMode }) {
   const navRef = useRef<HTMLElement>(null)
   useIconDock(navRef, at, mode)
-  useEffect(() => {
-    const keyed = () => {
-      touching = false
-    }
-    window.addEventListener('keydown', keyed, true)
-    return () => window.removeEventListener('keydown', keyed, true)
-  }, [])
+  useKeyEndsTouch()
   return (
     <nav
       ref={navRef}

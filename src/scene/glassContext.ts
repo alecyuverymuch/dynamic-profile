@@ -24,6 +24,12 @@ export interface TileGlass {
    * is a share of the tile. Only the high tier blurs.
    */
   setSize: (x: number, y: number) => void
+  /**
+   * The broken edges' state (see `patchCrack`): `clear` 0 the rest finish, 1 clear glass;
+   * `front` the frost returning, in half-widths in from the outline (-1 none yet); `flash`
+   * the green flash of fresh fractures.
+   */
+  setCrack: (clear: number, front: number, flash: number) => void
   dispose: () => void
 }
 

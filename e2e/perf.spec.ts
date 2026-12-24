@@ -12,7 +12,10 @@ import { gzipSync } from 'node:zlib'
  *
  * Frame times run only with `PERF=1`, and are only held to the budget on a real GPU:
  *
- *   PERF=1 npx playwright test e2e/perf.spec.ts --project=desktop --headed
+ *   PERF=1 npx playwright test e2e/perf.spec.ts --project=desktop --headed --workers=1
+ *
+ * One worker: run side by side, the headed windows share the GPU and every number
+ * doubles.
  *
  * `PERF=1` launches Chromium on the Mac's GPU (ANGLE Metal) instead of the software
  * renderer the other specs use. Under the software renderer (no PERF, or a machine
@@ -118,6 +121,63 @@ for (const tier of ['high', 'low'] as const) {
       expect(stats.p95).toBeLessThanOrEqual(BUDGET.highP95)
       expect(stats.max, `long frames ${JSON.stringify(stats.long)}`).toBeLessThanOrEqual(BUDGET.highMax)
     } else expect(stats.p95).toBeLessThanOrEqual(BUDGET.lowP95)
+  })
+}
+
+/** Frame times over `ms` of the page doing whatever it is doing. */
+async function holdFrames(page: Page, ms: number): Promise<FrameStats> {
+  return page.evaluate(
+    duration =>
+      new Promise<FrameStats>(done => {
+        const deltas: number[] = []
+        const long: [number, number][] = []
+        let last = performance.now()
+        const t0 = last
+        const step = () => {
+          const now = performance.now()
+          const dt = now - last
+          last = now
+          deltas.push(dt)
+          if (dt > 50) long.push([Math.round(dt), Math.round(now - t0)])
+          if (now - t0 < duration) requestAnimationFrame(step)
+          else {
+            const d = deltas.slice(1).sort((a, b) => a - b)
+            const at = (p: number) => Math.round(d[Math.min(d.length - 1, Math.floor(d.length * p))] * 10) / 10
+            done({ frames: d.length, p50: at(0.5), p95: at(0.95), max: Math.round(d[d.length - 1] * 10) / 10, long })
+          }
+        }
+        requestAnimationFrame(step)
+      }),
+    ms,
+  )
+}
+
+for (const tier of ['high', 'low'] as const) {
+  test(`frame times with a tile cracked and held, ${tier} tier`, async ({ page }, info) => {
+    test.skip(!PERF, 'frame times run with PERF=1 (see the header)')
+    test.skip(info.project.name !== 'desktop', 'measured at 1440x900')
+    await page.goto(`/?tier=${tier}`)
+    await page.waitForFunction(() => (window as { __glassTiles?: { ready: boolean } }).__glassTiles?.ready === true, undefined, {
+      timeout: 90_000,
+    })
+    const box = (await page.locator('[data-icon=cmu]').boundingBox())!
+    await page.mouse.move(box.x - 20, box.y + box.height / 2)
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 4 })
+    await page.waitForFunction(() => (window as { __tileCrack?: { state: string } }).__tileCrack?.state === 'held')
+    const cdp = await page.context().newCDPSession(page)
+    if (tier === 'low') await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    // the pointer keeps moving over the tile: the tilt and the press are worked out every frame
+    const moving = (async () => {
+      for (let i = 0; i < 30; i++) await page.mouse.move(box.x + box.width * (0.3 + (i % 10) * 0.04), box.y + box.height * 0.5)
+    })()
+    const stats = await holdFrames(page, 3000)
+    await moving
+    if (tier === 'low') await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    const gpu = await renderer(page)
+    const real = !/swiftshader|llvmpipe|software/i.test(gpu)
+    record({ test: `cracked and held, ${tier}`, cpuThrottle: tier === 'low' ? 4 : 1, renderer: gpu, realGpu: real, ...stats })
+    if (!real) return
+    expect(stats.p95).toBeLessThanOrEqual(tier === 'high' ? BUDGET.highP95 : BUDGET.lowP95)
   })
 }
 

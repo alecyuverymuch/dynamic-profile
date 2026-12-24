@@ -98,6 +98,12 @@ const GLASS_LOW = {
  * Low: no capture to blur. The face is a veil instead: a dark, rough diffuse coat that
  * hides most of what is behind it (`cover`), with the same etched glow.
  */
+/**
+ * A cracked tile's edges: clear glass (`roughness`), flashing `flash` green; the frost
+ * returns behind a front `band` half-widths soft.
+ */
+const CRACK_EDGE = { roughness: 0.04, flash: '#7fffd0', band: 0.15 }
+
 /** The tiles' capture: this share of the canvas's CSS size (the frost blurs it anyway). */
 const TILE_CAPTURE = { scale: 0.5 }
 
@@ -308,7 +314,7 @@ function patchEdge(material: THREE.Material, breakup: THREE.Texture, low?: { cur
       uniform vec3 hoverLampColor;
       uniform float hoverLampReach;
       varying vec2 vPaneUv;\n` + shader.fragmentShader
-    // the hover border's lamp: lit like any point light, and no work at all while it is off
+    // the cracked tile's lamp: lit like any point light, and no work at all while it is off
     shader.fragmentShader = replaceOnce(
       shader.fragmentShader,
       '#include <lights_fragment_begin>',
@@ -398,6 +404,57 @@ function tileGlassSet() {
   return { live, track }
 }
 
+/** One tile's broken-edge uniforms (TileGlass.setCrack). */
+type CrackUniforms = { clear: { value: number }; front: { value: number }; flash: { value: number } }
+
+const crackUniforms = (): CrackUniforms => ({ clear: { value: 0 }, front: { value: -1 }, flash: { value: 0 } })
+
+/**
+ * A tile's edges as they break and mend. Cracked, they are clear (`clear` takes their
+ * roughness to CRACK_EDGE.roughness) and flash green (`flash`, added unlit). Mending, the
+ * frost returns from the outline inward: behind `front` (distance in from the outline, in
+ * half-widths, from the geometry's own tile-space position) both give way to the rest
+ * finish, over a soft band `band` wide.
+ */
+function patchCrack(shader: Shader, crack: CrackUniforms) {
+  shader.uniforms.crackClear = crack.clear
+  shader.uniforms.crackFront = crack.front
+  shader.uniforms.crackFlash = crack.flash
+  shader.uniforms.crackFlashColor = { value: new THREE.Color(CRACK_EDGE.flash) }
+  shader.vertexShader = replaceOnce(
+    shader.vertexShader,
+    '#include <common>',
+    `#include <common>
+    varying vec2 vTileXY;`,
+    'crack vertex head',
+  )
+  shader.vertexShader = replaceOnce(
+    shader.vertexShader,
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+    vTileXY = position.xy;`,
+    'crack vertex body',
+  )
+  shader.fragmentShader =
+    `uniform float crackClear;
+    uniform float crackFront;
+    uniform float crackFlash;
+    uniform vec3 crackFlashColor;
+    varying vec2 vTileXY;\n` +
+    replaceOnce(
+      shader.fragmentShader,
+      '#include <lights_physical_fragment>',
+      `{
+        float inFrom = 1.0 - max(abs(vTileXY.x), abs(vTileXY.y));
+        float frosted = 1.0 - smoothstep(crackFront - ${CRACK_EDGE.band.toFixed(3)}, crackFront, inFrom);
+        roughnessFactor = mix(roughnessFactor, ${CRACK_EDGE.roughness.toFixed(3)}, crackClear * (1.0 - frosted));
+        totalEmissiveRadiance += crackFlashColor * crackFlash * (1.0 - frosted);
+      }
+      #include <lights_physical_fragment>`,
+      'crack edge',
+    )
+}
+
 /** Low tier: scales the premultiplied output, so a tile fades whatever its blending. */
 function patchFade(shader: Shader, fade: { value: number }) {
   shader.uniforms.tileFade = fade
@@ -485,12 +542,21 @@ function LowGlass({ onFace, onEdge, onTiles }: GlassSink) {
         patchCurve(shader, TILE_GLASS.low.curve)
         patchFade(shader, fade)
       })
+      const crack = crackUniforms()
       const tileEdge = makeEdge('glass_tile_edge')
       patchEdge(tileEdge, textures.breakup, GLASS_LOW.edge)
-      extendShader(tileEdge, 'glass_tile_edge_low', shader => patchFade(shader, fade))
+      extendShader(tileEdge, 'glass_tile_edge_low', shader => {
+        patchFade(shader, fade)
+        patchCrack(shader, crack)
+      })
       return tiles.track(tileFace, tileEdge, {
         setFade: f => void (fade.value = f),
         setSize: () => {},
+        setCrack: (clear, front, flash) => {
+          crack.clear.value = clear
+          crack.front.value = front
+          crack.flash.value = flash
+        },
       })
     }
     return { textures, face, edge, tiles, makeTileGlass }
@@ -641,10 +707,17 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden, tileRegion }: Glass
       tileEdge.color.set(GLASS.edge.color)
       tileEdge.emissive.set(GLASS.edge.glow)
       patchEdge(tileEdge, textures.breakup)
+      const crack = crackUniforms()
+      extendShader(tileEdge, 'glass_tile_edge', shader => patchCrack(shader, crack))
 
       return tiles.track(tileFace, tileEdge, {
         setFade: fade => {
           tileFace.opacity = tileEdge.opacity = fade
+        },
+        setCrack: (clear, front, flash) => {
+          crack.clear.value = clear
+          crack.front.value = front
+          crack.flash.value = flash
         },
         setSize: (x, y) => void radius.value.set(x * f.blur, y * f.blur),
       })

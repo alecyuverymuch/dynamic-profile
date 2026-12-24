@@ -188,7 +188,9 @@ export function HoverShards() {
     // the border belongs to the hero at rest: it dissolves the moment the glass starts to
     // lift, and is simply off once the tiles are fading
     const leaving = explode > 0 || explodeShown.value > 0
-    const hoveredId = leaving ? null : useStore.getState().hoveredId
+    // (only institution tiles: kept compiling until Task 4 removes this file)
+    const hovered = leaving ? null : useStore.getState().hoveredId
+    const hoveredId = hovered !== null && RING_INDEX.has(hovered) ? (hovered as InstitutionId) : null
     if (explodeShown.value >= HERO_EXIT.borderOff) s.formed = 0
     // the spring is stepped over at most this long; the formation runs on the real time
     const dt = Math.min(delta, 0.1)
