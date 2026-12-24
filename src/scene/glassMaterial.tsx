@@ -619,6 +619,9 @@ const waviness = new THREE.Vector2(GLASS.face.waviness, GLASS.face.waviness)
  * capture of the tiles' region with the pane's glass in it; and the material instances. Rendered only on
  * the high tier, once, by <GlassCapture>.
  */
+/** Frames since the glass started moving, for refreshing the tiles' capture every other one. */
+let tileFrame = 0
+
 function HighGlass({ onFace, onEdge, onTiles, captureHidden, tileRegion }: GlassSink) {
   const size = useThree(s => s.size)
   const dpr = useThree(s => s.viewport.dpr)
@@ -761,12 +764,16 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden, tileRegion }: Glass
     // eslint-disable-next-line react/immutability
     face.visible = edge.visible = true
     // the tiles' capture: the pane's glass now drawn (reading the first), the tiles not.
-    // Only at rest: once the glass lifts, the tiles are leaving and their frost reads the
-    // first capture instead, so the scroll pays for one capture, as before.
-    const atRest = explodeShown.value === 0
+    // Whenever a tile is shown, scrolled or not: the tiles stay on screen (and crack)
+    // well into the scroll, and their frost should show the glass flying behind them.
+    // Small (the tiles' region only) and at reduced resolution. While the glass moves it is
+    // refreshed every other frame: the frost blurs it, so the lag does not show, and the
+    // scroll keeps its frame budget (measured: about 1 ms a frame at p95 otherwise).
     // eslint-disable-next-line react/immutability
-    for (const material of tiles.live) (material as Transmissive).buffer = atRest ? tileBehind.texture : behind.texture
-    if (tileRegion.on && atRest) {
+    for (const material of tiles.live) (material as Transmissive).buffer = tileRegion.on ? tileBehind.texture : behind.texture
+    const moving = explodeShown.value > 0
+    tileFrame = moving ? tileFrame + 1 : 0
+    if (tileRegion.on && (!moving || tileFrame % 2 === 1)) {
       const { width: w, height: h } = tileBehind
       const x0 = Math.max(0, Math.floor(tileRegion.x0 * w))
       const y0 = Math.max(0, Math.floor(tileRegion.y0 * h))

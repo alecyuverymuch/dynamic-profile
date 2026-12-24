@@ -86,6 +86,9 @@ Alec chose approach 1 after seeing the prototype.
 - **Docking.** When a tile starts its flight into its section, the 3D tile goes and the HTML tile shows
   in the same place, so the flight is unchanged. Scrolling back reverses it.
 - **Social tiles.** They fade out with the hero summary on scroll, as now.
+- **While scrolling.** A tile cracks for as long as it is shown: institution tiles until they start
+  flying to their panels, social tiles until they have faded with the hero. A cracked tile that goes
+  loses its pieces at once. (Changed 2026-12-23 after Alec found hover dead as soon as the page moved.)
 - **Keyboard focus.** Cracks the tile as a hover does, with the strike at the top edge's centre.
 - **Touch.** A tap cracks the tile briefly and navigates, as the border flashes now.
 - **Reduced motion.** The crack appears at once with no movement, tilt or flash; it goes at once.

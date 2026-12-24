@@ -105,15 +105,29 @@ test.describe('desktop', () => {
     await until(page, c => c.state === 'whole')
   })
 
-  test('scrolling into the explosion mends a held crack at once', async ({ page }) => {
+  test('scrolled a little, with the tiles still on the ring, hover still cracks', async ({ page }) => {
     await openTiles(page)
-    await enter(page, '[data-icon=troutwood]')
-    await until(page, c => c.state === 'held')
-    await page.mouse.wheel(0, 300)
-    await until(page, c => c.state === 'whole')
-    const seen = await page.evaluate(() => window.__crackStates!)
-    expect(seen.slice(-1)[0]).toBe('troutwood:whole')
-    expect(seen).not.toContain('troutwood:mending')
+    await page.mouse.move(5, 5)
+    await page.mouse.wheel(0, 120)
+    await expect.poll(() => page.evaluate(() => window.__store!.getState().explode)).toBeGreaterThan(0)
+    await expect(page.locator('[data-icon=cmu]')).toHaveAttribute('data-dock-state', 'ring')
+    await enter(page, '[data-icon=cmu]')
+    await until(page, c => c.id === 'cmu' && c.state === 'held')
+    expect((await crack(page)).pieces).toBeGreaterThan(4)
+    await enter(page, '[data-social=github]')
+    await until(page, c => c.id === 'github' && c.state === 'held')
+  })
+
+  test('a held crack goes at once when its tile starts flying to its panel', async ({ page }) => {
+    await openTiles(page)
+    await enter(page, '[data-icon=accenture]')
+    await until(page, c => c.id === 'accenture' && c.state === 'held')
+    const tile = page.locator('[data-icon=accenture]')
+    for (let i = 0; i < 40 && (await tile.getAttribute('data-dock-state')) === 'ring'; i++) await page.mouse.wheel(0, 60)
+    await expect(tile).not.toHaveAttribute('data-dock-state', 'ring')
+    // gone at once: well inside the second a mend takes (CRACK_TIMING), not mended over it
+    await expect.poll(() => page.evaluate(() => window.__tileCrack?.state), { timeout: 400, intervals: [20] }).toBe('whole')
+    expect((await crack(page)).pieces).toBe(0)
   })
 })
 

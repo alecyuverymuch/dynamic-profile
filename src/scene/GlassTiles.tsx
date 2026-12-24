@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../state/store'
 import type { TileId } from '../content/types'
-import { explodeShown, HERO_EXIT } from './explodeShown'
+import { HERO_EXIT } from './explodeShown'
 import { setTileRegion, useGlassMaterials, type TileGlass, type TileMaps } from './glassContext'
 import { hoverLamp } from './hoverLamp'
 import { pixelsPerUnit, worldSize } from './layout'
@@ -280,12 +280,13 @@ export function GlassTiles() {
       fades[i] = fade
     }
 
-    // the hovered tile cracks, the one left mends; nothing cracks once the hero is leaving
-    const leaving = explode > 0 || explodeShown.value > 0
+    // the hovered tile cracks, the one left mends. A tile cracks for as long as it is
+    // shown, scrolled or not; one that has gone (flying to its panel, or faded with the
+    // hero) loses its pieces at once, with nothing left to see mend.
     let target = -1
-    if (!leaving && hoveredId !== null)
+    if (hoveredId !== null)
       for (let i = 0; i < places.length; i++) if (places[i].id === hoveredId && fades[i] > 0) target = i
-    if (leaving) while (order.current.length) clearPieces(order.current[0])
+    for (let k = order.current.length - 1; k >= 0; k--) if (fades[order.current[k]] === 0) clearPieces(order.current[k])
     const h = hover.current
     if (target !== h.tile) {
       if (h.tile >= 0) {
