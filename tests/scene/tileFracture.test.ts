@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../src/scene/random'
-import { entryFrom, fracture, TILE_CORNER, tileOutline, topEntry, type Piece, type V } from '../../src/scene/tileFracture'
+import { entryAlong, entryFrom, fracture, TILE_CORNER, tileOutline, topEntry, type Piece, type V } from '../../src/scene/tileFracture'
 
 const area = (poly: V[]) =>
   poly.reduce((s, a, i) => {
@@ -129,5 +129,24 @@ describe('entryFrom', () => {
 
   it('has a top strike for keyboard focus', () => {
     expect(topEntry()).toEqual({ entry: { x: 0, y: 1 }, dir: { x: 0, y: -1 } })
+  })
+})
+
+describe('entryAlong', () => {
+  it('strikes from the edge the step crossed, not the edge nearest where the pointer landed', () => {
+    // in from the left, landing in the upper third: the nearest edge would be the top
+    const { entry, dir } = entryAlong({ x: -1.3, y: 0.55 }, { x: -0.3, y: 0.8 })
+    expect(entry.x).toBe(-1)
+    expect(dir).toEqual({ x: 1, y: 0 })
+  })
+  it('strikes from the top for a step down through the top edge near a side', () => {
+    const { entry, dir } = entryAlong({ x: 0.7, y: 1.4 }, { x: 0.9, y: 0.4 })
+    expect(entry.y).toBe(1)
+    expect(dir).toEqual({ x: 0, y: -1 })
+  })
+  it('falls back to the nearest edge when the step started inside or missed the tile', () => {
+    expect(entryAlong({ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.2 })).toEqual(entryFrom({ x: 0.9, y: 0.2 }))
+    expect(entryAlong({ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.5 })).toEqual(entryFrom({ x: 0.5, y: 0.5 }))
+    expect(entryAlong({ x: -3, y: 3 }, { x: 0.2, y: 0.9 })).toEqual(entryFrom(entryAlong({ x: -3, y: 3 }, { x: 0.2, y: 0.9 }).entry))
   })
 })

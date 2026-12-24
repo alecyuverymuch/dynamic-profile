@@ -9,7 +9,7 @@ import { hoverLamp } from './hoverLamp'
 import { pixelsPerUnit, worldSize } from './layout'
 import { seededRandom } from './random'
 import { crackPieces, CRACK_MOTION, mend, newClock, piecePose, settled, step, strike, type CrackClock, type CrackPiece } from './tileCrack'
-import { entryFrom, topEntry, type V } from './tileFracture'
+import { entryAlong, topEntry, type V } from './tileFracture'
 import { logoMask, tileLogoSources, tileMaps } from './tileLogos'
 import { glassTilePlaces, slabGeometry, TILE_DEPTH, TILE_OUTLINE, TILE_SEEN, type GlassTileKind, type GlassTilePlace } from './tileSlab'
 
@@ -75,6 +75,7 @@ const newCrack = (): Crack => ({ clock: newClock(), pieces: [], reach: 0, meshes
 const fades: number[] = []
 /** The pointer in a tile's space; reused. */
 const pointerTile = { x: 0, y: 0 }
+const previousTile = { x: 0, y: 0 }
 
 /** The store's pointer (-1..1 over the viewport, y down) in `place`'s tile space. */
 function toTile(pointer: { x: number; y: number }, place: GlassTilePlace, world: { width: number; height: number }, out: V) {
@@ -205,7 +206,7 @@ export function GlassTiles() {
   /** Tiles holding pieces, oldest first. */
   const order = useRef<number[]>([])
   /** The tile hovered as of the last frame, the one hovered last of all, and where the lamp is (tile space). */
-  const hover = useRef({ tile: -1, last: -1, lamp: { x: 0, y: 0 } })
+  const hover = useRef({ tile: -1, last: -1, lamp: { x: 0, y: 0 }, previous: { x: 0, y: 0 } })
 
   /** Takes a tile's pieces away: the slab is whole again. */
   const clearPieces = (i: number) => {
@@ -294,7 +295,9 @@ export function GlassTiles() {
       if (target >= 0) {
         toTile(pointer, places[target], world, pointerTile)
         const far = Math.max(Math.abs(pointerTile.x), Math.abs(pointerTile.y)) > ENTRY_REACH
-        const { entry, dir } = hoverVia === 'key' || far ? topEntry() : entryFrom(pointerTile)
+        // where last frame's step crossed the edge, not the edge nearest where the pointer is now
+        toTile(h.previous, places[target], world, previousTile)
+        const { entry, dir } = hoverVia === 'key' || far ? topEntry() : entryAlong(previousTile, pointerTile)
         crackTile(target, entry, dir, reduced)
         h.last = target
       }
@@ -405,6 +408,8 @@ export function GlassTiles() {
         front: last?.clock.front ?? -1,
       }
     }
+    h.previous.x = pointer.x
+    h.previous.y = pointer.y
   }, -2)
 
   return (

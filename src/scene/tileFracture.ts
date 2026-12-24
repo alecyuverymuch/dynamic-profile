@@ -50,6 +50,36 @@ export function entryFrom(p: V): { entry: V; dir: V } {
   return { entry: { x: clamp(p.x, 0.75), y: s }, dir: { x: 0, y: -s } }
 }
 
+/**
+ * The strike for a pointer that moved from `from` to `to` (tile space) and is now on the
+ * tile: where that step crossed the tile's edge. The pointer is sampled once a frame, so
+ * by the time a hover is seen it is already inside, and the nearest edge to that point
+ * can be the wrong one near a corner. If `from` was already inside, `to` decides.
+ */
+export function entryAlong(from: V, to: V): { entry: V; dir: V } {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  // Liang-Barsky: the step's parameter where it enters the square [-1, 1]²
+  let t0 = 0
+  let t1 = 1
+  for (const [p, q] of [
+    [-dx, from.x + 1],
+    [dx, 1 - from.x],
+    [-dy, from.y + 1],
+    [dy, 1 - from.y],
+  ]) {
+    if (p === 0) {
+      if (q < 0) return entryFrom(to)
+    } else {
+      const r = q / p
+      if (p < 0) t0 = Math.max(t0, r)
+      else t1 = Math.min(t1, r)
+    }
+  }
+  if (t0 === 0 || t0 > t1) return entryFrom(to)
+  return entryFrom({ x: from.x + dx * t0, y: from.y + dy * t0 })
+}
+
 /** The strike for keyboard focus: the top edge's centre, heading down. */
 export function topEntry(): { entry: V; dir: V } {
   return { entry: { x: 0, y: 1 }, dir: { x: 0, y: -1 } }
