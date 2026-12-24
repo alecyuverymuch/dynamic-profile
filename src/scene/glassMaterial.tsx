@@ -99,20 +99,21 @@ const GLASS_LOW = {
  * hides most of what is behind it (`cover`), with the same etched glow.
  */
 /**
- * A cracked tile's edges: clear glass (`roughness`), flashing `flash` green; the frost
- * returns behind a front `band` half-widths soft.
+ * A cracked tile's edges: clear glass (`roughness`), flashing `flash` (a cool white: the
+ * pane's mint read as too green on the tiles); the frost returns behind a front `band`
+ * half-widths soft.
  */
-const CRACK_EDGE = { roughness: 0.04, flash: '#7fffd0', band: 0.15 }
+const CRACK_EDGE = { roughness: 0.04, flash: '#e4eeeb', band: 0.15 }
 
 /** The tiles' capture: this share of the canvas's CSS size (the frost blurs it anyway). */
 const TILE_CAPTURE = { scale: 0.5 }
 
 const TILE_GLASS = {
   face: {
-    color: '#a7bcb5',
+    color: '#b0b9b6',
     ior: 1.5,
     thickness: 0.5,
-    attenuationColor: '#b9e6d4',
+    attenuationColor: '#d4dedb',
     attenuationDistance: 4.5,
     glow: '#e9f4f0',
     glowIntensity: 0.42,
@@ -121,10 +122,15 @@ const TILE_GLASS = {
     /** Share of the tile's edge. */
     blur: 0.05,
     samples: 8,
-    /** Light the frost scatters back towards the camera whatever is behind: pale green. */
-    scatter: '#a9d8c4',
+    /** Light the frost scatters back towards the camera whatever is behind: a cool grey. */
+    scatter: '#c6d0cd',
     scatterIntensity: 0.03,
   },
+  /**
+   * A tile's broken edges: the pane's edge glass with the green taken down to a hint (Alec,
+   * 2026-12-24: the cracks on the tiles read too green). The pane keeps its own.
+   */
+  edge: { color: '#d3dcd9', glow: '#33403c', glowIntensity: 1.1 },
   low: { color: '#0c1413', cover: 0.82, curve: 1.2 },
 }
 
@@ -544,6 +550,9 @@ function LowGlass({ onFace, onEdge, onTiles }: GlassSink) {
       })
       const crack = crackUniforms()
       const tileEdge = makeEdge('glass_tile_edge')
+      tileEdge.specularColor.set(TILE_GLASS.edge.color)
+      tileEdge.emissive.set(TILE_GLASS.edge.glow)
+      tileEdge.emissiveIntensity = TILE_GLASS.edge.glowIntensity * GLASS_LOW.edge.glow
       patchEdge(tileEdge, textures.breakup, GLASS_LOW.edge)
       extendShader(tileEdge, 'glass_tile_edge_low', shader => {
         patchFade(shader, fade)
@@ -704,11 +713,11 @@ function HighGlass({ onFace, onEdge, onTiles, captureHidden, tileRegion }: Glass
         roughness: GLASS.edge.roughness,
         ior: GLASS.edge.ior,
         thickness: GLASS.edge.thickness,
-        emissiveIntensity: GLASS.edge.glowIntensity,
+        emissiveIntensity: TILE_GLASS.edge.glowIntensity,
         envMapIntensity: GLASS.edge.envMapIntensity,
       })
-      tileEdge.color.set(GLASS.edge.color)
-      tileEdge.emissive.set(GLASS.edge.glow)
+      tileEdge.color.set(TILE_GLASS.edge.color)
+      tileEdge.emissive.set(TILE_GLASS.edge.glow)
       patchEdge(tileEdge, textures.breakup)
       const crack = crackUniforms()
       extendShader(tileEdge, 'glass_tile_edge', shader => patchCrack(shader, crack))
