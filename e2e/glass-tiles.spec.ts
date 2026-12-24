@@ -111,6 +111,32 @@ test('a tile leaving the ring is the HTML tile again; scrolling back hands it ba
   await page.waitForFunction(() => window.__glassTiles!.tiles.every(t => t.visible && t.fade === 1), undefined, { timeout: 60_000 })
 })
 
+test('a tile in flight hands off to the HTML tile, and back at the top', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop')
+  await openTiles(page)
+  const first = page.locator('button.icon-tile').first()
+  const id = await first.getAttribute('data-icon')
+  const look = () => first.evaluate(el => getComputedStyle(el).backgroundColor)
+  const three = () => page.evaluate(i => window.__glassTiles!.tiles.find(t => t.id === i)!.visible, id)
+
+  // small steps, so the scroll stops while the tile is still on its way
+  await page.evaluate(async () => {
+    const tile = document.querySelector<HTMLElement>('button.icon-tile')!
+    for (let y = 0; tile.dataset.dockState !== 'flight' && y < document.documentElement.scrollHeight; y += innerHeight / 20) {
+      window.scrollTo({ top: y, behavior: 'instant' })
+      await new Promise(r => setTimeout(r, 50))
+    }
+  })
+  await expect(first).toHaveAttribute('data-dock-state', 'flight')
+  await expect.poll(three, { timeout: 60_000 }).toBe(false)
+  expect(await look()).not.toBe('rgba(0, 0, 0, 0)')
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(first).toHaveAttribute('data-dock-state', 'ring')
+  await expect.poll(three, { timeout: 60_000 }).toBe(true)
+  await expect.poll(look).toBe('rgba(0, 0, 0, 0)')
+})
+
 test('rest screenshots', async ({ page }, info) => {
   if (info.project.name === 'mobile') {
     await openTiles(page)

@@ -242,7 +242,7 @@ test('clicking a docked tile goes to its own section', async ({ page }) => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('tiles switch from ring to dock without flying, and do not light the hover border', async ({ page }) => {
+  test('tiles switch from ring to dock without flying, and are not hovered once docked', async ({ page }) => {
     await openHero(page, '?still=1')
     await expect(page.locator('[data-dock-state=ring]')).toHaveCount(5)
     await expectDocked(page)

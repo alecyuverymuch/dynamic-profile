@@ -7,7 +7,7 @@ import type { RevealMode } from './useScrollTimeline'
 
 /**
  * Where a tile is on its journey, as `data-dock-state` on the button:
- * - `ring`: in its ring slot (or its place in the static row), the hover border's tile
+ * - `ring`: in its ring slot (or its place in the static row), the one hover acts on
  * - `flight`: on its way (scroll mode only); takes no pointer input
  * - `docked`: in its panel's dock box, moving with the page like the panel; clickable
  * Only a tile on the ring is a tab stop.
@@ -28,7 +28,7 @@ function place(el: HTMLElement, last: Applied, state: DockState, position: strin
     // content, not a copy of the way there that may be off screen
     el.tabIndex = state === 'ring' ? 0 : -1
     const id = el.dataset.icon
-    // a tile that has left the ring is not the hover border's
+    // a tile that has left the ring is no longer hovered
     if (state !== 'ring' && useStore.getState().hoveredId === id) useStore.getState().setHovered(null)
   }
   if (last.position !== position) {

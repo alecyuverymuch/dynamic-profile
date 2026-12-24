@@ -17,7 +17,7 @@ type CrackState = 'whole' | 'cracking' | 'held' | 'mending'
 
 declare global {
   interface Window {
-    /** DEV only: the crack of the tile hovered last. Replaces `__hoverBorder`. */
+    /** DEV only: the crack of the tile hovered last. */
     __tileCrack?: {
       id: TileId | null
       state: CrackState

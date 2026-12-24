@@ -89,14 +89,14 @@ it('gives two components the same materials from one buffer and one capture pass
   render(
     <Capture>
       <Consumer id="shards" />
-      <Consumer id="hover-border" />
+      <Consumer id="tiles" />
     </Capture>,
   )
 
   expect(seen.shards.face).toBeInstanceOf(THREE.Material)
   expect(seen.shards.edge).toBeInstanceOf(THREE.Material)
-  expect(seen['hover-border'].face).toBe(seen.shards.face)
-  expect(seen['hover-border'].edge).toBe(seen.shards.edge)
+  expect(seen.tiles.face).toBe(seen.shards.face)
+  expect(seen.tiles.edge).toBe(seen.shards.edge)
 
   // the scene behind the glass, and the tiles' own (unused without tiles)
   expect(gpu.targets).toHaveLength(2)
@@ -119,12 +119,12 @@ it('low tier: shared materials, but no buffer and no capture pass', async () => 
     render(
       <Capture>
         <Consumer id="shards" />
-        <Consumer id="hover-border" />
+        <Consumer id="tiles" />
       </Capture>,
     )
     expect(seen.shards.face).toBeInstanceOf(THREE.MeshPhysicalMaterial)
     expect(seen.shards.edge).toBeInstanceOf(THREE.MeshPhysicalMaterial)
-    expect(seen['hover-border']).toEqual(seen.shards)
+    expect(seen.tiles).toEqual(seen.shards)
     // nothing is refracted on this tier
     expect((seen.shards.face as THREE.MeshPhysicalMaterial).transmission).toBe(0)
     expect((seen.shards.edge as THREE.MeshPhysicalMaterial).transmission).toBe(0)

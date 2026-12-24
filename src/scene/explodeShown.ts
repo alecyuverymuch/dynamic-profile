@@ -20,8 +20,6 @@ export const explodeShown = {
  * here, so index.css holds no copy of these numbers.
  */
 export const HERO_EXIT = {
-  /** The hover border dissolves as soon as progress leaves 0 and is forced off here. */
-  borderOff: 0.03,
   /** The summary line fades over this range, and is inert after it. The tiles stay: see `dock`. */
   stage: [0.03, 0.28],
   /** The dust lying on the glass goes with it. */

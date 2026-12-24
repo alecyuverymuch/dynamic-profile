@@ -405,6 +405,23 @@ html {
   visibility: hidden;
 }
 
+/*
+ * No canvas: the tiles in the strip and their social links are frosted in CSS, at rest a
+ * pale translucent slab with a thin light edge; hover and focus only brighten the edge.
+ * A docked tile is its panel's, and keeps the dark glass.
+ */
+.hero[data-tier='none'] :is(.icon-tile:not([data-dock-state='docked']), .social-link) {
+  border: 1px solid rgba(200, 230, 220, 0.55);
+  background: rgba(200, 230, 220, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+
+.hero[data-tier='none'] :is(.icon-tile:not([data-dock-state='docked']), .social-link):is(:hover, :focus-visible) {
+  border-color: #fff;
+}
+
 /* The resume sections: above the canvas and the vignette. */
 .sections {
   position: relative;
