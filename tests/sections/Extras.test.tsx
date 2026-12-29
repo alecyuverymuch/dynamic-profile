@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { certifications, posts } from '../../src/content/resume'
+import { certifications, posts, projects } from '../../src/content/resume'
 import { Extras } from '../../src/sections/Extras'
 
 beforeEach(() => {
@@ -12,9 +12,9 @@ afterEach(cleanup)
 
 const panel = (name: string) => screen.getByRole('region', { name })
 
-it('has the two headings in order, each naming a panel', () => {
-  expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Certifications', 'Writing'])
-  for (const name of ['Certifications', 'Writing']) {
+it('has the three headings in order, each naming a panel', () => {
+  expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Certifications', 'Side projects', 'Writing'])
+  for (const name of ['Certifications', 'Side projects', 'Writing']) {
     expect(panel(name)).toHaveClass('section-panel', 'glass-panel', 'extra')
   }
 })
@@ -31,9 +31,16 @@ it('shows two certifications in full', () => {
       expect(within(panel('Certifications')).getByText(text)).toBeInTheDocument()
 })
 
-it('has no Projects block: projects are told in the education paragraphs', () => {
-  expect(screen.queryByRole('heading', { name: /projects/i })).toBeNull()
-  expect(document.getElementById('section-projects')).toBeNull()
+it('lists each side project with its description, linking in a new tab', () => {
+  const items = within(panel('Side projects')).getAllByRole('listitem')
+  expect(items).toHaveLength(projects.length)
+  items.forEach((item, n) => {
+    const link = within(item).getByRole('link', { name: projects[n].title })
+    expect(link).toHaveAttribute('href', projects[n].url)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(item).getByText(projects[n].description)).toBeInTheDocument()
+  })
 })
 
 it('lists every post newest first, each with its date, linking in a new tab', () => {

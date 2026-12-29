@@ -649,6 +649,14 @@ html {
   font-size: 15px;
 }
 
+.entries__text {
+  margin: 6px 0 0;
+  max-width: 62ch;
+  color: #bccbc6;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
 .posts li + li {
   margin-top: 12px;
 }

@@ -1,9 +1,4 @@
-import type {
-  Certification,
-  Contact,
-  Institution,
-  Post,
-} from './types'
+import type { Certification, Contact, Institution, Post, Project } from './types'
 
 export const summary =
   'AI Engineer & Tech Lead — agentic AI systems from architecture to client deployment'
@@ -126,6 +121,14 @@ export const institutions: Institution[] = [
 export const certifications: Certification[] = [
   { name: 'Titanium AI Engineer', issuer: 'AI Aspire', dates: 'Jul 2026 - Jun 2027' },
   { name: 'Claude Certified Architect – Foundations', issuer: 'Anthropic', dates: 'Apr 2026 - Oct 2026' },
+]
+
+export const projects: Project[] = [
+  {
+    title: 'Photography portfolio demo',
+    description: 'A demo portfolio site for a landscape photographer. A 3D camera hangs over a clearing that turns from summer to autumn to winter as you scroll, then opens into a viewfinder gallery with each photo\'s shutter, aperture and ISO.',
+    url: 'https://alecyuverymuch-gallery.vercel.app',
+  },
 ]
 
 export const posts: Post[] = [

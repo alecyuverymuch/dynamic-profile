@@ -32,6 +32,12 @@ export interface Certification {
   dates: string
 }
 
+export interface Project {
+  title: string
+  description: string
+  url: string
+}
+
 export interface Post {
   title: string
   date: string
