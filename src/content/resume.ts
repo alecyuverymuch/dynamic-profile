@@ -92,7 +92,7 @@ export const institutions: Institution[] = [
     logo: '/logos/cmu.svg',
     paragraphs: [
       {
-        text: "Carnegie Mellon's Master of Software Engineering paired how to build software with how to lead the people who build it. Alec studied software architecture, DevOps, quality assurance, requirements and agile methods alongside project management and negotiation, and took applied machine learning, deep learning, blockchains and quantum programming on the side. His year-long studio capstone was Troutwood Pro, described above.",
+        text: "Carnegie Mellon's Master of Software Engineering is built as much around leading engineering work as doing it, and much of Alec's time there went into the soft skills: leadership, management and communication. Coursework in project management and negotiation sat beside software architecture, DevOps, quality assurance, requirements and agile methods, and the year-long studio capstone put them into practice: on Troutwood Pro, described above, he led a five-person team and was its link to the company. On the side he took applied machine learning, deep learning, blockchains and quantum programming.",
       },
       {
         lead: 'Projects.',
