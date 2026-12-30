@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useStore } from '../state/store'
 import { AdaptiveRatio } from './AdaptiveRatio'
 import { Backing } from './Backing'
+import { DescentBackground } from './DescentBackground'
 import { Dust } from './Dust'
 import { Effects } from './Effects'
 import { explodeShown } from './explodeShown'
@@ -28,6 +29,10 @@ declare global {
     __frameloop?: 'always' | 'demand'
     /** DEV only: the pane's smoothed pointer has reached the real one (always, under ?still=1). */
     __pointerAtRest?: boolean
+    /** DEV only: the Descent background as last drawn; `frames` counts frames it drew. */
+    __descent?: { opacity: number; point: [number, number]; frames: number; restarts: number }
+    /** DEV only: frames the idle redraw has asked for. */
+    __idleRedraw?: { ticks: number }
   }
 }
 
@@ -39,6 +44,8 @@ const QUERY = new URLSearchParams(import.meta.env.DEV ? window.location.search :
 const STILL = QUERY.get('still') === '1'
 /** DEV only: `?dpr=1.5` pins the pixel ratio, for measuring. */
 const PINNED_RATIO = Number(QUERY.get('dpr')) || null
+/** DEV only: `?loop=always` never idles the frame loop, for measuring the cost of a frame. */
+const LOOP_ALWAYS = QUERY.get('loop') === 'always'
 
 /** The low tier never renders above this pixel ratio. */
 const LOW_MAX_RATIO = 1.5
@@ -52,6 +59,41 @@ const EXPLODE_SNAP = 2e-4
 const SETTLE_FRAMES = 3
 
 if (import.meta.env.DEV) window.__store = useStore
+
+/** Once the glass has cleared, the Descent background is redrawn this often. */
+const IDLE_REDRAW_MS = 33
+
+/**
+ * Asks for a frame every IDLE_REDRAW_MS while `on` (the loop is on demand), so the
+ * Descent background keeps moving at about 30 fps. Never while the tab is hidden.
+ */
+function IdleRedraw({ on }: { on: boolean }) {
+  const invalidate = useThree(s => s.invalidate)
+  useEffect(() => {
+    if (!on) return
+    let timer: ReturnType<typeof setInterval> | null = null
+    const tick = () => {
+      if (document.hidden) return
+      if (import.meta.env.DEV) window.__idleRedraw = { ticks: (window.__idleRedraw?.ticks ?? 0) + 1 }
+      invalidate()
+    }
+    const start = () => {
+      if (timer === null && !document.hidden) timer = setInterval(tick, IDLE_REDRAW_MS)
+    }
+    const stop = () => {
+      if (timer !== null) clearInterval(timer)
+      timer = null
+    }
+    const onVisibility = () => (document.hidden ? stop() : start())
+    start()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [on, invalidate])
+  return null
+}
 
 function RestShards() {
   const tier = useStore(s => s.tier)
@@ -153,7 +195,7 @@ export function GlassScene() {
   // redrawn when something asks for a frame (a resize).
   const atEnd = useStore(s => s.explode === 1)
   const [cleared, setCleared] = useState(false)
-  const frameloop = atEnd && cleared ? 'demand' : 'always'
+  const frameloop = atEnd && cleared && !LOOP_ALWAYS ? 'demand' : 'always'
 
   useEffect(() => {
     if (import.meta.env.DEV) window.__ready = false
@@ -190,6 +232,8 @@ export function GlassScene() {
         }}
       >
         <color attach="background" args={['#030404']} />
+        <DescentBackground />
+        <IdleRedraw on={frameloop === 'demand' && !reducedMotion} />
         <GlassCapture>
           <Pane onCleared={setCleared} />
         </GlassCapture>

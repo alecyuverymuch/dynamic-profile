@@ -181,6 +181,52 @@ for (const tier of ['high', 'low'] as const) {
   })
 }
 
+/**
+ * The Descent background's cost at the bottom of the page: frame times with the layer
+ * and with it hidden (`?descent=0`), the loop kept running (`?loop=always`) and the
+ * frame rate uncapped, so a frame's cost shows instead of the display's refresh. Uncapping
+ * takes launch flags of its own, so this test launches its own browser.
+ */
+test('frame times with and without the Descent background, high tier', async ({ playwright, headless, baseURL }, info) => {
+  test.skip(!PERF, 'frame times run with PERF=1 (see the header)')
+  test.skip(info.project.name !== 'desktop', 'measured at 1440x900')
+  const browser = await playwright.chromium.launch({
+    headless,
+    args: [...METAL, '--disable-gpu-vsync', '--disable-frame-rate-limit'],
+  })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, baseURL })
+    const results: Record<string, FrameStats> = {}
+    // alternated, so a warming or throttling GPU is not all on one side; the best round of
+    // each side is compared, as the M1 now and then runs a whole round at about half speed
+    const rounds = [0, 1, 2]
+    for (const round of rounds) {
+      for (const [label, query] of [
+        ['with', '?tier=high&loop=always'],
+        ['without', '?tier=high&loop=always&descent=0'],
+      ] as const) {
+        await page.goto('/' + query)
+        await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 90_000 })
+        await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+        await page.waitForFunction(() => (window as { __explodeShown?: number }).__explodeShown === 1, undefined, { timeout: 30_000 })
+        await page.waitForTimeout(1500)
+        results[`${label}${round}`] = await holdFrames(page, 3000)
+      }
+    }
+    const gpu = await renderer(page)
+    const real = !/swiftshader|llvmpipe|software/i.test(gpu)
+    const best = (key: 'p50' | 'p95', label: string) => Math.min(...rounds.map(r => results[`${label}${r}`][key]))
+    const round1 = (v: number) => Math.round(v * 10) / 10
+    const added = { p50: round1(best('p50', 'with') - best('p50', 'without')), p95: round1(best('p95', 'with') - best('p95', 'without')) }
+    record({ test: 'bottom, Descent on vs off, high', renderer: gpu, realGpu: real, results, added })
+    if (!real) return
+    // about 2 ms is the design's budget; 3 leaves room for noise between runs
+    expect(added.p95).toBeLessThanOrEqual(3)
+  } finally {
+    await browser.close()
+  }
+})
+
 test('bundle and model sizes', async () => {
   test.skip(test.info().project.name !== 'desktop', 'one project is enough')
   // a fresh production build, so the number is never a stale dist/
