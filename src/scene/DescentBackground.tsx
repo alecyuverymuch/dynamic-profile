@@ -13,6 +13,7 @@ import {
   type Terrain,
 } from './descent'
 import { explodeShown } from './explodeShown'
+import { useGlassMaterials } from './glassContext'
 import { seededRandom } from './random'
 
 /**
@@ -21,7 +22,8 @@ import { seededRandom } from './random'
  * but cleared (`descentFade`); invisible, it costs nothing.
  *
  * Both layers are drawn straight in clip space, first among the transparent objects and
- * without a depth test: over the backing, under the tiles. They add light (colour times
+ * without a depth test: over the backing, under the tiles. Mount it under <GlassCapture>:
+ * it keeps itself out of the glass's captures of the scene. They add light (colour times
  * alpha, blended One/One for the lines, by max for the point), so the two tiers come out
  * alike: on either, the near-black ground plus the added light is what gets tone mapped.
  *
@@ -279,11 +281,16 @@ class DescentLayer {
     this.points.material.dispose()
   }
 
-  /** A new terrain for a canvas of this size; not for a phone's toolbar coming and going. */
+  /**
+   * A new terrain for a canvas of this size, crossfaded like any other change (the old
+   * one is drawn at the new aspect for those seconds); not for a phone's toolbar coming
+   * and going.
+   */
   resize(viewport: Viewport) {
     const v = this.viewport
     if (v && v.width === viewport.width && Math.abs(viewport.height - v.height) <= RESIZE_HEIGHT * v.height) return
-    this.begin(viewport, false)
+    this.begin(viewport, v !== null)
+    if (v) this.restarts++
   }
 
   /** Empties one set of trail slots (0: current, 1: old), head included. */
@@ -336,7 +343,8 @@ class DescentLayer {
     const aspect = viewport.width / viewport.height
     const step = stepPoint(this.point, terrain, aspect, dt)
     this.point = { x: step.x, y: step.y }
-    this.still = dt > 0 && step.moved / dt < STILL_SPEED ? this.still + dt : 0
+    // a frame with no time in it (two renders in one animation frame) changes nothing
+    if (dt > 0) this.still = step.moved / dt < STILL_SPEED ? this.still + dt : 0
     const { x, y } = this.point
     const outside = x < 0 || x > 1 || y < 0 || y > 1
     if (this.still >= SETTLE_SECONDS || this.running >= MAX_DESCENT_SECONDS || outside) {
@@ -377,6 +385,8 @@ class DescentLayer {
 const randomSeed = () => FIRST_SEED ?? 1 + Math.floor(Math.random() * 2147483645)
 
 function Descent() {
+  const tier = useStore(s => s.tier)
+  const { captureHidden } = useGlassMaterials(tier)
   const size = useThree(s => s.size)
   const dpr = useThree(s => s.viewport.dpr)
   const [layer] = useState(() => new DescentLayer(randomSeed()))
@@ -388,6 +398,16 @@ function Descent() {
     },
     [layer],
   )
+  // kept out of the glass's captures of the scene behind it: in the explosion's tail they
+  // would draw the full-screen layer twice more a frame, where the frame budget is tightest
+  useEffect(() => {
+    captureHidden.add(layer.contour)
+    captureHidden.add(layer.points)
+    return () => {
+      captureHidden.delete(layer.contour)
+      captureHidden.delete(layer.points)
+    }
+  }, [captureHidden, layer])
   useEffect(() => layer.resize({ width: size.width, height: size.height }), [layer, size.width, size.height])
   // after the drawn explosion is advanced (-3), before the glass capture renders (-1)
   useFrame((_, delta) => layer.frame(delta, dpr), -2)

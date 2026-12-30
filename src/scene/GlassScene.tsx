@@ -132,7 +132,11 @@ function Pane({ onCleared }: { onCleared: (cleared: boolean) => void }) {
     }
   }, -3)
 
-  useFrame((_, delta) => {
+  useFrame(({ frameloop }, delta) => {
+    // Idle (the glass has cleared), frames come only for the Descent background: the
+    // pane holds still, or its metal backing would turn with the pointer behind the
+    // sections and the room's strips glide across it.
+    if (frameloop === 'demand') return
     const { pointer: target, reducedMotion } = useStore.getState()
     // a frame after a pause (the loop was on demand) is not a long frame
     const dt = Math.min(delta, 0.1)
@@ -232,9 +236,9 @@ export function GlassScene() {
         }}
       >
         <color attach="background" args={['#030404']} />
-        <DescentBackground />
         <IdleRedraw on={frameloop === 'demand' && !reducedMotion} />
         <GlassCapture>
+          <DescentBackground />
           <Pane onCleared={setCleared} />
         </GlassCapture>
         {high && <Effects still={still} />}

@@ -121,19 +121,6 @@ export function gradient(terrain: Terrain, x: number, y: number, aspect: number)
   return [gx, gy]
 }
 
-/** Both terrains must list their wells in the same order, as `pickTerrain` does. */
-export function blendTerrain(a: Terrain, b: Terrain, t: number): Terrain {
-  const mix = (from: number, to: number) => from * (1 - t) + to * t
-  return {
-    wells: a.wells.map((w, i) => ({
-      x: mix(w.x, b.wells[i].x),
-      y: mix(w.y, b.wells[i].y),
-      depth: mix(w.depth, b.wells[i].depth),
-      radius: mix(w.radius, b.wells[i].radius),
-    })),
-  }
-}
-
 /**
  * One step straight downhill as seen on screen (across the contour lines). `moved` is
  * the distance travelled in screen heights.

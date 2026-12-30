@@ -33,8 +33,9 @@ class GrainEffect extends Effect {
 function Grain({ amount, still }: { amount: number; still: boolean }) {
   const effect = useMemo(() => new GrainEffect(amount), [amount])
   useEffect(() => () => effect.dispose(), [effect])
-  useFrame(() => {
-    if (still) return
+  useFrame(({ frameloop }) => {
+    // idle, frames come only for the Descent background: the grain holds still behind the sections
+    if (still || frameloop === 'demand') return
     const seed = effect.uniforms.get('seed')!
     seed.value = (seed.value + 1) % 64
   })

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   BUMP_COUNT,
   WELL_COUNT,
-  blendTerrain,
   descentFade,
   gradient,
   height,
@@ -88,15 +87,6 @@ describe('gradient', () => {
       expect(Math.abs(gx - fx)).toBeLessThan(1e-4)
       expect(Math.abs(gy - fy)).toBeLessThan(1e-4)
     }
-  })
-})
-
-describe('blendTerrain', () => {
-  it('returns each end exactly', () => {
-    const a = pickTerrain(seededRandom(1), desktop)
-    const b = pickTerrain(seededRandom(2), desktop)
-    expect(blendTerrain(a, b, 0)).toEqual(a)
-    expect(blendTerrain(a, b, 1)).toEqual(b)
   })
 })
 

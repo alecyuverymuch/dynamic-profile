@@ -150,6 +150,41 @@ test('the point descends', async ({ page }) => {
   }
 })
 
+test('idle, nothing but the Descent moves: the pointer leaves the scene alone', async ({ page }) => {
+  // the layer off, so the canvas should not change at all between idle frames
+  await openHero(page, '?descent=0')
+  await page.mouse.move(60, 60)
+  await toBottom(page)
+  // only the canvas left to see (the footer's globe animates on its own)
+  await page.addStyleTag({
+    content: 'body * { visibility: hidden !important } .glass-scene, .glass-scene * { visibility: visible !important }',
+  })
+  await page.waitForTimeout(1500)
+  const canvas = page.locator('.glass-scene canvas')
+  const before = await canvas.screenshot()
+  const ticks = await page.evaluate(() => window.__idleRedraw?.ticks ?? 0)
+  const box = page.viewportSize()!
+  await page.mouse.move(box.width - 60, box.height - 60, { steps: 8 })
+  await page.waitForTimeout(3000)
+  // idle frames were asked for in between, so the scene had its chance to move
+  expect(await page.evaluate(() => window.__idleRedraw?.ticks ?? 0)).toBeGreaterThan(ticks)
+  expect((await canvas.screenshot()).equals(before)).toBe(true)
+})
+
+test('a resize picks a new terrain for the new shape', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'a window resize is a desktop case')
+  await openHero(page, '?descentSeed=7')
+  await toBottom(page)
+  await expect.poll(async () => (await descent(page))?.opacity, { timeout: 10_000 }).toBe(1)
+  const before = (await descent(page))!.restarts
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await expect.poll(async () => (await descent(page))!.restarts, { timeout: 15_000 }).toBe(before + 1)
+  // a phone toolbar's worth of height is not a new shape
+  await page.setViewportSize({ width: 1100, height: 860 })
+  await page.waitForTimeout(1500)
+  expect((await descent(page))!.restarts).toBe(before + 1)
+})
+
 test('reduced motion keeps the sections plain', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openHero(page)
