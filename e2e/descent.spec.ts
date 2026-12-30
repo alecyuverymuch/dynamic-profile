@@ -41,7 +41,9 @@ async function scrollHero(page: Page, fraction: number) {
   await page.waitForFunction(
     f => Math.abs(window.__store.getState().explode - f) < 0.05 && window.__explodeShown === window.__store.getState().explode,
     fraction,
-    { timeout: 30_000 },
+    // mid-explosion the software renderer draws a frame every second or so, and the drawn
+    // explosion closes its gap a share per frame
+    { timeout: 60_000 },
   )
 }
 

@@ -58,6 +58,19 @@ describe('pickTerrain', () => {
     )
     expect(central).toBe(true)
   })
+
+  it('gives phones broader, shallower wells, so fewer rings fall between the panels', () => {
+    for (const seed of seeds) {
+      for (const w of pickTerrain(seededRandom(seed), phone).wells.filter((w) => w.depth > 0)) {
+        expect(w.depth).toBeLessThanOrEqual(0.6)
+        expect(w.radius).toBeGreaterThanOrEqual(0.25)
+      }
+      for (const w of pickTerrain(seededRandom(seed), desktop).wells.filter((w) => w.depth > 0)) {
+        expect(w.depth).toBeGreaterThanOrEqual(0.6)
+        expect(w.radius).toBeLessThanOrEqual(0.28)
+      }
+    }
+  })
 })
 
 describe('gradient', () => {

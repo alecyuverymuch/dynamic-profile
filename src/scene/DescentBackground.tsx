@@ -41,6 +41,8 @@ const SLOTS = 8
 const LINE = { color: [190 / 255, 220 / 255, 210 / 255] as const, alpha: 0.12 }
 /** Height between contour levels. */
 const SPACING = 0.12
+/** On-screen gap between rings, in CSS pixels, below which lines are gone, and above which they are whole. */
+const RING_GAP = { gone: 10, full: 18 }
 /** Line width in CSS pixels. */
 const LINE_WIDTH = 1
 /**
@@ -107,8 +109,10 @@ const CONTOUR_FRAGMENT = /* glsl */ `
     float px = abs(fract(f) - .5) / w;
     float half_ = .5 * ${LINE_WIDTH.toFixed(2)} * uDpr;
     float line = 1. - smoothstep(half_ - .5, half_ + .5, px);
-    // where levels crowd closer than a few pixels, let them go rather than shimmer
-    return line * (1. - smoothstep(.15, .35, w));
+    // where rings crowd closer than about ${RING_GAP.gone}-${RING_GAP.full} CSS px (the steep sides of
+    // a deep well), let them go: the well's middle is then a soft dark area, not a bullseye
+    float gap = 1. / (w * uDpr);
+    return line * smoothstep(${RING_GAP.gone.toFixed(1)}, ${RING_GAP.full.toFixed(1)}, gap);
   }
 
   void main() {

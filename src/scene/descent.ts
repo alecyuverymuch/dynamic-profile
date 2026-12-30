@@ -59,11 +59,21 @@ function xBand(viewport: Viewport, left: boolean): [number, number] {
   return left ? [0.15 * m, 0.85 * m] : [1 - 0.85 * m, 1 - 0.15 * m]
 }
 
+/**
+ * On phones the wells lie behind the panels, not beside them: broader and shallower, so
+ * fewer contour rings fall in the gaps between panels.
+ */
+const PHONE_WELL = { depth: 0.55, radius: 1.4 }
+
 export function pickTerrain(rand: () => number, viewport: Viewport): Terrain {
   const wells: Well[] = []
+  const phone = sideMargin(viewport.width) < MIN_MARGIN
+  const depthScale = phone ? PHONE_WELL.depth : 1
+  const radiusScale = phone ? PHONE_WELL.radius : 1
   for (let i = 0; i < WELL_COUNT; i++) {
     const x = between(rand, ...xBand(viewport, rand() < 0.5))
-    wells.push({ x, y: between(rand, 0.1, 0.9), depth: between(rand, 0.6, 1), radius: between(rand, 0.18, 0.28) })
+    const depth = between(rand, 0.6, 1) * depthScale
+    wells.push({ x, y: between(rand, 0.1, 0.9), depth, radius: between(rand, 0.18, 0.28) * radiusScale })
   }
   for (let i = 0; i < BUMP_COUNT; i++) {
     wells.push({ x: rand(), y: rand(), depth: -between(rand, 0.1, 0.25), radius: between(rand, 0.12, 0.2) })
